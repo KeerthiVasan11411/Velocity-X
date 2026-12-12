@@ -896,7 +896,6 @@ function clearOrbitMomentum() {
         driftBrake: 2,
         poweredDriftForce: 0.92,
         brakeTapWindow: 0.24,
-        counterExitWindow: 0.28
     });
 
     let driftBlend = 0;
@@ -1323,9 +1322,7 @@ let selectedCar = VEHICLES[0].id;
 
         cameraMode = "chase";
 
-
-
-        touch.hidden = true;
+touch.hidden = true;
 
         const pose = getThirdPersonPose();
 
@@ -1374,9 +1371,7 @@ let selectedCar = VEHICLES[0].id;
                 controls.enabled = true;
                 controls.update();
 
-
-
-            }
+}
 
         );
 
@@ -1462,9 +1457,7 @@ let selectedCar = VEHICLES[0].id;
 
 document.body.appendChild(touch);
 
-
-
-    const pressed = (...codes) =>
+const pressed = (...codes) =>
         codes.some(code => keys.has(code));
 
     const drivingKeys = new Set([
@@ -1814,9 +1807,7 @@ button.addEventListener("dragstart", event => {
         if (document.hidden) resetAllInputs("orientation-hidden");
     });
 
-
-
-    touch.addEventListener("contextmenu", event => {
+touch.addEventListener("contextmenu", event => {
         event.preventDefault();
     });
 
@@ -2029,11 +2020,7 @@ function removeCurrentVehicle() {
 
             reset(true);
 
-
-
-
-
-        } catch (error) {
+} catch (error) {
 
             if (next) disposeVehicle(next);
 
@@ -2309,7 +2296,7 @@ function removeCurrentVehicle() {
         // NFS No Limits drift session:
         // - Handbrake (Space) or a quick Brake (S) tap while steering initiates drift.
         // - Holding S alone past brakeTapWindow without throttle cancels drift and applies real brakes.
-        // - Locked driftSide allows counter-steering to widen the line without snapping sides.
+        // - Steering can transition the active drift continuously between left and right.
         const brakeJustPressed = brake && !wasBrake;
         const handbrakeJustPressed = handbrake && !wasHandbrake;
         brakeHoldTime = brake ? brakeHoldTime + step : 0;
@@ -2320,7 +2307,20 @@ function removeCurrentVehicle() {
         if (!driftButton) driftConsumed = false;
 
         const brakeTapTrigger = brake && (brakeJustPressed || brakeHoldTime <= DRIFT_CONFIG.brakeTapWindow);
-        const intentionalBraking = brake && !handbrake && !accelerate && brakeHoldTime > DRIFT_CONFIG.brakeTapWindow;
+        const intentionalBraking =
+            brake &&
+            !handbrake &&
+            !accelerate &&
+            brakeHoldTime > DRIFT_CONFIG.brakeTapWindow;
+
+        // VX_DRIFT_THROTTLE_PRIORITY_V6
+        // During an active drift, W has propulsion priority over S.
+        // S can remain held as a drift-control input without applying
+        // braking force while throttle is also held.
+        const driftThrottlePriority =
+            driftActive &&
+            accelerate &&
+            brake;
         const wallHitRecent = performance.now() - lastWallHitTime < 150;
 
         const canEnter = supported && !wallHitRecent && signedSpeed > 2 &&
@@ -2329,41 +2329,121 @@ function removeCurrentVehicle() {
             planarSpeed >= DRIFT_CONFIG.exitSpeed && !intentionalBraking;
 
         if (!driftActive && !driftConsumed && canEnter && (handbrakeJustPressed || handbrake || brakeTapTrigger)) {
+
+            // VX_DRIFT_SESSION_V5
+            //
+            // Every drift starts as a clean independent session.
+            // Previous trajectory direction and slip memory must
+            // never interfere with the next drift.
+
             driftActive = true;
             driftConsumed = true;
+
             driftSide = Math.sign(steerInput);
+
             driftNeutralTime = 0;
             driftCounterTime = 0;
+
+            // Clear trajectory memory from previous drift.
+            driftDirection = 0;
+            driftSlipFactor = 1;
+
         }
 
         let targetDriftDir = 0;
-        let targetSlipFactor = 0.65;
+        let targetSlipFactor = 1.0; // VX_DRIFT_SESSION_V5 neutral baseline
 
         if (driftActive) {
+
+            // VX_CONTINUOUS_DRIFT_DIRECTION_V7
+            //
+            // The physical steering remains completely controlled
+            // by the existing V2/V3/V4 system.
+            //
+            // This section only allows the DRIFT TRAJECTORY itself
+            // to transition from one side to the other.
+
             const intoDrift = steerInput * driftSide;
-            if (intoDrift > 0) {
-                driftNeutralTime = 0;
-                driftCounterTime = 0;
-                targetDriftDir = driftSide;
-                targetSlipFactor = 1.0;
-            } else if (intoDrift === 0) {
+
+            if (steerInput === 0) {
+
+                // No steering input:
+                // gradually allow the drift to finish.
+
                 driftNeutralTime += step;
                 driftCounterTime = 0;
+
                 targetDriftDir = driftSide * 0.45;
                 targetSlipFactor = 0.60;
-            } else {
-                // Counter-steering widens the arc instead of snapping to the opposite side.
-                driftCounterTime += step;
-                driftNeutralTime = 0;
-                targetDriftDir = driftSide * 0.12;
-                targetSlipFactor = 0.25;
-            }
 
-            if (!canContinue || driftNeutralTime >= 0.22 || driftCounterTime >= DRIFT_CONFIG.counterExitWindow) {
-                driftActive = false;
+            } else if (intoDrift > 0) {
+
+                // Driver is steering into the current drift.
+
                 driftNeutralTime = 0;
                 driftCounterTime = 0;
-                if (driftButton) driftConsumed = true;
+
+                targetDriftDir = driftSide;
+                targetSlipFactor = 1.0;
+
+            } else {
+
+                // Driver is steering toward the opposite side.
+                //
+                // Instead of immediately killing the drift,
+                // begin a controlled transition.
+
+                driftNeutralTime = 0;
+                driftCounterTime += step;
+
+                const requestedSide = Math.sign(steerInput);
+
+                // During the first part of the transition,
+                // reduce the old drift trajectory so the car
+                // can naturally cross through the centre.
+
+                targetDriftDir = driftSide * 0.10;
+                targetSlipFactor = 0.45;
+
+                // Once opposite steering has been held long
+                // enough, transfer the active drift to that side.
+                //
+                // This does NOT alter wheel steering.
+
+                if (driftCounterTime >= 0.12) {
+
+                    driftSide = requestedSide;
+
+                    driftCounterTime = 0;
+                    driftNeutralTime = 0;
+
+                    // Begin building the new drift direction.
+                    driftDirection *= 0.35;
+
+                    targetDriftDir = driftSide;
+                    targetSlipFactor = 0.82;
+                }
+            }
+
+            // Counter-steering no longer automatically terminates
+            // the drift because it is now used for direction changes.
+            //
+            // Releasing steering still exits naturally, and loss of
+            // speed/contact still terminates the drift normally.
+
+            if (
+                !canContinue ||
+                driftNeutralTime >= 0.22
+            ) {
+
+                driftActive = false;
+
+                driftNeutralTime = 0;
+                driftCounterTime = 0;
+
+                if (driftButton) {
+                    driftConsumed = true;
+                }
             }
         }
 
@@ -2374,21 +2454,28 @@ function removeCurrentVehicle() {
         driftSlipFactor += (targetSlipFactor - driftSlipFactor) *
             (1 - Math.exp(-DRIFT_CONFIG.directionResponse * step));
         if (!canContinue || (!driftActive && driftBlend < 0.01)) {
+
             driftBlend = 0;
             driftDirection = 0;
             driftSide = 0;
+
+            // VX_DRIFT_SESSION_V5
+            // Fully clear completed-session state.
+
+            if (!driftActive) {
+                driftSlipFactor = 1;
+                driftNeutralTime = 0;
+                driftCounterTime = 0;
+            }
         }
 
         const driftWeight = driftBlend * driftBlend * (3 - 2 * driftBlend);
-        const drifting = canContinue && driftWeight > 0.001;
+        const drifting =
+            driftActive &&
+            canContinue &&
+            driftWeight > 0.001; // VX_DRIFT_SESSION_V5
 
-        const driftSteer = clamp(
-            0.28 - planarSpeed * 0.0025,
-            0.10,
-            0.26
-        );
-
-        // VX_DIRECT_DRIFT_STEERING_V2
+// VX_DIRECT_DRIFT_STEERING_V2
         //
         // Front-wheel steering belongs to the DRIVER.
         // The drift controller may control slip/yaw assistance,
@@ -2552,7 +2639,12 @@ function removeCurrentVehicle() {
 
         const driftTransition = driftActive || driftBlend > 0.01;
 
-        const normalForce = handbrake ? 0 : force;
+        const normalForce =
+            driftThrottlePriority && speed < spec.speed
+                ? spec.force
+                : handbrake
+                    ? 0
+                    : force;
 
         const driftForce = accelerate && speed < spec.speed
             ? spec.force * DRIFT_CONFIG.poweredDriftForce
@@ -2576,11 +2668,16 @@ function removeCurrentVehicle() {
                     ? 220
                     : braking;
 
-            const wheelBrake = lerp(
-                normalBrake,
-                intentionalBraking ? braking : (accelerate ? DRIFT_CONFIG.driftBrake : 12),
-                driftWeight
-            );
+            const wheelBrake =
+                driftThrottlePriority
+                    ? 0
+                    : lerp(
+                        normalBrake,
+                        intentionalBraking
+                            ? braking
+                            : (accelerate ? DRIFT_CONFIG.driftBrake : 12),
+                        driftWeight
+                    );
 
             const normalFriction =
                 handbrake && rear && !driftTransition ? 0.9 : 2.2;
@@ -2863,10 +2960,7 @@ function removeCurrentVehicle() {
         vxApplyFingers();
         if (updateParkingAnimation(dt)) return;
 
-
-
-
-        if (parked) {
+if (parked) {
 
             controls.enabled = true;
             controls.update();
@@ -3024,9 +3118,7 @@ updateCamera(dt);
 
     }
 
-
-
-    return {
+return {
 
         start,
         stop,
