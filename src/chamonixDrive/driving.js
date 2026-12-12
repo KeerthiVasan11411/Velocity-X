@@ -2388,15 +2388,91 @@ function removeCurrentVehicle() {
             0.26
         );
 
-        const target = lerp(
-            steerInput * maxSteer,
-            driftDirection * driftSteer,
-            driftWeight
+        // VX_DIRECT_DRIFT_STEERING_V2
+        //
+        // Front-wheel steering belongs to the DRIVER.
+        // The drift controller may control slip/yaw assistance,
+        // but it must never lock the physical front wheels to driftSide.
+
+        // VX_HIGH_SPEED_DRIFT_CONTROL_V3
+        //
+        // Normal driving keeps the original speed-sensitive steering.
+        // Drift mode receives separate steering authority so the driver
+        // can catch and control the slide even at high speed.
+
+        const driftSpeedKmh = planarSpeed * 3.6;
+
+        const highSpeedDriftBlend = clamp(
+            (driftSpeedKmh - 80) / 100,
+            0,
+            1
         );
+
+        const driftMaxSteer = lerp(
+            0.36,
+            0.30,
+            highSpeedDriftBlend
+        );
+
+        // VX_CONSISTENT_DRIFT_STEERING_V4
+        //
+        // During an active/transitioning drift the DRIVER owns the
+        // physical front-wheel direction.
+        //
+        // A = guaranteed left steering target
+        // D = guaranteed right steering target
+        // no input = wheels may smoothly return toward center
+
+        const driftSteeringEngaged =
+            driftActive || driftWeight > 0.01;
+
+        const driverIsSteering =
+            steerInput !== 0;
+
+        let availableSteer;
+
+        if (driftSteeringEngaged && driverIsSteering) {
+
+            // Never allow driftWeight or normal high-speed steering
+            // reduction to collapse the driver's wheel angle.
+            availableSteer = Math.max(
+                maxSteer,
+                driftMaxSteer
+            );
+
+        } else {
+
+            // Outside active steering input preserve the normal
+            // V3 transition behaviour.
+            availableSteer = lerp(
+                maxSteer,
+                Math.max(maxSteer, driftMaxSteer),
+                driftWeight
+            );
+        }
+
+        const target =
+            steerInput * availableSteer;
+
+        // Strong response while the player is actively steering
+        // during a drift. This prevents temporary straight-wheel
+        // behaviour during drift state transitions.
+        const driftSteeringResponse = lerp(
+            22,
+            30,
+            highSpeedDriftBlend
+        );
+
+        const steeringResponse =
+            driftSteeringEngaged && driverIsSteering
+                ? driftSteeringResponse
+                : driftSteeringEngaged
+                    ? 18
+                    : 12;
 
         steering +=
             (target - steering) *
-            (1 - Math.exp(-12 * step));
+            (1 - Math.exp(-steeringResponse * step));
 
         if (supported) {
 
