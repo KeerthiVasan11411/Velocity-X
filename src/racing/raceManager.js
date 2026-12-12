@@ -22,16 +22,16 @@ export function createRace(scene, track) {
    start=gs[0];
    // Captured directly from the approved Pacific Rush start location.
    const PACIFIC_START = new T.Vector3(
-     -262.6076354980469,
-     24.772491455078125,
-     -8.804161071777344
+     -70.7447738647461,
+     3.673441171646118,
+     112.82101440429688
    );
 
    const PACIFIC_ROTATION = new T.Quaternion(
-     -0.01970687136054039,
-      0.7788671851158142,
-      0.005950601305812597,
-      0.6268510222434998
+      0.006532114464789629,
+     -0.7053436636924744,
+      0.007057649549096823,
+     -0.7088003158569336
    );
 
    const pacificForward = new T.Vector3(0,0,1)
