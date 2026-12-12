@@ -48,6 +48,8 @@ function validLaps(value) {
         value >= 1 && value <= 5;
 }
 
+function validMap(value) { return value === "chamonix" || value === "pacific-rush"; }
+
 function validWeather(value) {
     return typeof value === "string" &&
         Object.hasOwn(ENVIRONMENTS, value);
@@ -59,6 +61,7 @@ function publicRoom(room) {
         hostId: room.hostId,
         laps: room.laps,
         weather: room.weather,
+        map: room.map,
         status: room.status,
         maxPlayers: MAX_PLAYERS,
         players: [...room.players.values()]
@@ -136,6 +139,8 @@ io.on("connection", socket => {
 
         const weather = data.weather ?? "day";
 
+        const map = validMap(data?.map) ? data.map : "chamonix";
+
         if (!validWeather(weather)) {
             return ack({
                 ok: false,
@@ -159,6 +164,7 @@ io.on("connection", socket => {
             hostId: socket.id,
             laps,
             weather,
+            map,
             status: "waiting",
             players: new Map()
         };
@@ -229,6 +235,10 @@ io.on("connection", socket => {
                 ok: false,
                 error: "Room is full."
             });
+        }
+
+        if (validMap(data?.map) && data.map !== room.map) {
+            return ack({ok:false,error:"MAP_MISMATCH",map:room.map});
         }
 
         const callSign = data.callSign.trim();

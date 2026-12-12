@@ -93,7 +93,6 @@ export function createDrivingSystem({
 
     }
 
-    // VX_CHASE_CAMERA_V5_CONFIG
     // Road-relative adaptive chase camera.
 
     const CHASE_CONFIG = {
@@ -380,7 +379,6 @@ export function createDrivingSystem({
         }
 
         // ====================================================
-        // VX_CHASE_CAMERA_V5
         // ROAD-RELATIVE ADAPTIVE CAMERA
         // ====================================================
 
@@ -598,7 +596,6 @@ export function createDrivingSystem({
         }
 
         // ====================================================
-        // VX_V4_CONSISTENT_SCREEN_FRAMING
         // ====================================================
 
         // Use a stable reference point on the vehicle.
@@ -874,7 +871,6 @@ function clearOrbitMomentum() {
     let accumulator = 0;
     let steering = 0;
 
-    // VX_NFS_NL_DRIFT_V6
     const DRIFT_CONFIG = Object.freeze({
 
         entrySpeed: 35 / 3.6,
@@ -946,7 +942,6 @@ function clearOrbitMomentum() {
         stuckTime = tippedTime = assistTime = 0;
     }
 
-    // VX_LOCAL_ROAD_RECOVERY
     const roadCells = new Map();
     const cellSize = 24;
     for (const tri of track.roadTriangles) {
@@ -971,7 +966,6 @@ function clearOrbitMomentum() {
         }
         return best;
     }
-    // VX_MANUAL_RECOVERY_V1
     let recoveryPose = null, recoveryTimer = 0;
     function rememberRecovery() {
         recoveryTimer += step;
@@ -996,7 +990,6 @@ function clearOrbitMomentum() {
     }
     function recoverTrack() {
         if(!active || !body || parked || parkingAnimation || race?.locked || !recoveryPose) return;
-        // VX_TOUCH_CONTINUITY_V5: preserve held pedals/steering through recovery.
         resetTransientDrivingState();
         recoverMobility(recoveryPose);
         race?.onRecovery(body.translation(),recoveryPose.token);
@@ -1416,7 +1409,6 @@ let selectedCar = VEHICLES[0].id;
              H26"/>
 </svg></button><button type="button" data-key="KeyS" aria-label="Brake or reverse"><span class="vx-metal"><i></i><i></i><i></i><i></i><b></b></span></button><button type="button" data-key="KeyW" aria-label="Accelerator"><span class="vx-metal"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></span></button></div>
     `;
-    /* VX_MOBILE_CONTROLS_V1 */
     const mobileStyle=document.createElement("style");
     mobileStyle.textContent=`
     #drive-touch{bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));pointer-events:none;align-items:flex-end;z-index:90;user-select:none;-webkit-user-select:none}
@@ -1437,7 +1429,6 @@ let selectedCar = VEHICLES[0].id;
     `;
     document.head.appendChild(mobileStyle);
 
-    // VX_MOBILE_CLEANUP_V1: preserve legacy CSS with one fewer style tag.
     mobileStyle.textContent += `
         #drive-touch {
             position: fixed;
@@ -1659,7 +1650,6 @@ button.addEventListener("dragstart", event => {
         });
     }
 
-    // VX_MULTITOUCH_V7
     // One capture-phase touch controller owns all five driving buttons.
     // Finger identity is independent of move target, so steering/pedal holds coexist.
     const vxFingers = new Map();
@@ -1800,7 +1790,6 @@ button.addEventListener("dragstart", event => {
         }
     }, true);
 
-    // VX_TOUCH_CONTINUITY_V5: mobile browser UI may blur without releasing fingers.
     window.addEventListener("blur", () => {
         keyboardHeld.clear();
         for (const code of drivingKeys) syncInput(code);
@@ -1945,7 +1934,6 @@ function removeCurrentVehicle() {
             next = null;
 
             const size = vehicle.size;
-            // VX_ARCADE_V8: separate collision shape from mass distribution.
             const comY = vehicle.wheels.reduce((sum,w)=>sum+w.position.y,0)/4 + size.y*0.08;
             const stiffness = THREE.MathUtils.clamp(26 + (size.y-1.4)*4, 24, 34);
             const rest = THREE.MathUtils.clamp(size.y*0.22,0.30,0.42);
@@ -1963,7 +1951,6 @@ function removeCurrentVehicle() {
                     .setCcdEnabled(true)
             );
 
-            // VX_BODY_COLLISION_V4: Model-fitted chassis collider.
             // Wheels use raycast suspension.
 
             const chassis = createBodyCollider(RAPIER, vehicle);
@@ -2114,7 +2101,6 @@ function removeCurrentVehicle() {
 
     }
 
-    // VX_COCKPIT_STABILIZATION
     const head = new THREE.Quaternion();
     const headRaw = new THREE.Quaternion();
     const headYaw = new THREE.Quaternion();
@@ -2568,7 +2554,6 @@ function removeCurrentVehicle() {
         stepOpponents();
         controller.updateVehicle(step, undefined, 0x00010001);
 
-        // VX_NFS_NL_DRIFT_TRAJECTORY_V6
 
         if (drifting && supported) {
 

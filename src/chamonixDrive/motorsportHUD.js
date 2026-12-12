@@ -58,7 +58,6 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  @media(prefers-reduced-motion:reduce){#vx-motorsport *{animation:none!important}}
 
 
- /* VX_FLOATING_HUD_V1 */
 
  #vx-motorsport .vx-quick {
      position: absolute;
@@ -254,7 +253,12 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  try{
   const saved=JSON.parse(localStorage.getItem("vx-hud-settings")||"{}");
   if(["Low","Medium","High","Ultra"].includes(saved.quality))quality=saved.quality;
-  if([0,30,60,120].includes(Number(saved.fpsLimit)))fpsLimit=Number(saved.fpsLimit);
+  if([0,60,120].includes(Number(saved.fpsLimit))){
+  fpsLimit=Number(saved.fpsLimit);
+}else{
+  // Old 30 FPS setting must never silently carry into the new renderer.
+  fpsLimit=0;
+}
   if(typeof saved.fps==="boolean")fps=saved.fps;
   if(typeof saved.mini==="boolean")mini=saved.mini;
  }catch{}
@@ -268,7 +272,6 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
 let roadReady;
 
 if (track.pacificRoute) {
-// VX_PACIFIC_BOLD_GPS_V7_1
 
 const route = track.pacificRoute;
 const MAP_SIZE = 2048;
@@ -700,7 +703,7 @@ drawMap = function(canvas, full = false) {
 function close(){if(!opened)return;opened=false;overlay.hidden=true;document.body.classList.remove("vx-menu-open");}
  function page(name="main"){const online=!!race.online;const buttons=(items)=>items.map(([a,t])=>`<button data-action="${a}">${t}</button>`).join("");
  if(name==="main")content.innerHTML=`<h1>${online?"RACE MENU":"GAME PAUSED"}</h1><small>${online?"Race continues while this menu is open.":(isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS")}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],["controls","CONTROLS"],["exit",online?"LEAVE RACE":"RETURN TO LOBBY"]]);
- if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;setRenderQuality(quality);saveHudSettings();};$("vx-fps-limit").value=String(fpsLimit);$("vx-fps-limit").onchange=e=>{fpsLimit=Number(e.target.value)||0;setFpsLimit?.(fpsLimit);saveHudSettings();};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>{fps=e.target.checked;saveHudSettings();};$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>{mini=e.target.checked;saveHudSettings();};}
+ if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;setRenderQuality(quality);saveHudSettings();};$("vx-fps-limit").value=String(fpsLimit);$("vx-fps-limit").onchange=e=>{fpsLimit=Number(e.target.value)||0;setFpsLimit?.(fpsLimit);saveHudSettings();};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>{fps=e.target.checked;saveHudSettings();};$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>{mini=e.target.checked;saveHudSettings();};}
  if(name==="controls")content.innerHTML="<h1>CONTROLS</h1><p>WASD / arrows Ã¢â‚¬â€ Drive<br>Space Ã¢â‚¬â€ Handbrake<br>C Ã¢â‚¬â€ Camera<br>T Ã¢â‚¬â€ Recover<br>R Ã¢â‚¬â€ Reset (Free Ride)<br>ESC Ã¢â‚¬â€ Menu</p>"+buttons([["main","BACK"]]);
  if(name==="map"){content.innerHTML='<h1>WORLD MAP</h1><canvas id="vx-full-map" width="480" height="480"></canvas>'+buttons([["resume","BACK TO GAME"]]);drawMap($("vx-full-map"),true);}
  if(name==="engine")content.innerHTML="<h1>ENGINE</h1><p>Stop the car before switching off the engine.</p>"+buttons([["engine-toggle",driving.engineLabel],["main","BACK"]]);

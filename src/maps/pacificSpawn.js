@@ -123,7 +123,5 @@ export function findPacificSafeSpawn({root, samples, roadTriangles, T}) {
         if(bestScore>17) break;
     }
     if(!best) throw Error('Pacific Rush: could not find a clear, wide road spawn. No unsafe fallback used.');
-    console.info('[Pacific Rush] safe road spawn:',best.p.toArray(),
-        'clearance score:',bestScore.toFixed(1),'verified:',verified);
     return best;
 }

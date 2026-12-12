@@ -8,8 +8,8 @@ export function installLobby() {
     let room = null;
     let busy = false;
 
-    // VX_LOBBY_WEATHER_V1
     let selectedWeather = "day";
+    const currentMap = () => new URLSearchParams(location.search).get("vxMap") === "pacific-rush" ? "pacific-rush" : "chamonix";
 
     const weatherNames = Object.freeze({
         day: "Day",
@@ -601,6 +601,13 @@ document.head.appendChild(style);
             if (error) {
                 message("Server response timed out.");
             } else if (!response?.ok) {
+                if (event === "room:join" && response?.error === "MAP_MISMATCH" && ["chamonix","pacific-rush"].includes(response.map)) {
+                    sessionStorage.setItem("vx-pending-room-join", JSON.stringify(data));
+                    const url=new URL(location.href);
+                    if(response.map==="pacific-rush") url.searchParams.set("vxMap","pacific-rush"); else url.searchParams.delete("vxMap");
+                    location.replace(url);
+                    return;
+                }
                 message(response?.error || "Request failed.");
             } else {
                 if (response.room) room = response.room;
@@ -646,6 +653,11 @@ document.head.appendChild(style);
         $("vx-connection").textContent = "Server connected";
         $("vx-connection").style.color = "#66e6a5";
         message("");
+        const pendingRaw=sessionStorage.getItem("vx-pending-room-join");
+        if(pendingRaw){
+            sessionStorage.removeItem("vx-pending-room-join");
+            try{const pending=JSON.parse(pendingRaw);pending.map=currentMap();request("room:join",pending);}catch{}
+        }
         render();
     });
 
@@ -674,7 +686,8 @@ document.head.appendChild(style);
             callSign: $("vx-callsign").value.trim(),
             car: selected,
             laps: 3,
-            weather: selectedWeather
+            weather: selectedWeather,
+            map: currentMap()
         });
     };
 
@@ -682,7 +695,8 @@ document.head.appendChild(style);
         request("room:join", {
             callSign: $("vx-callsign").value.trim(),
             car: selected,
-            code: $("vx-code").value.trim().toUpperCase()
+            code: $("vx-code").value.trim().toUpperCase(),
+            map: currentMap()
         });
     };
 

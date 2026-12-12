@@ -847,7 +847,6 @@ export function createAudioEngine() {
 
         const now = performance.now();
 
-        // VX_AUDIO_V4_BRAKING
 
         const brakingNow =
             state.running &&

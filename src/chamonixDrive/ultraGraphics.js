@@ -1,6 +1,5 @@
 import * as THREE from "three";
 
-// VX_ULTRA_GRAPHICS_V2
 
 export function createUltraGraphics(renderer) {
 

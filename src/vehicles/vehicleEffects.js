@@ -436,7 +436,6 @@ export function createVehicleEffects(scene, vehicle) {
 
     });
 
-    // VX_VEHICLE_LIGHTS_V1
 
     let headlightsEnabled = false;
     let braking = false;
@@ -449,7 +448,6 @@ export function createVehicleEffects(scene, vehicle) {
 
     const frontLights = [];
 
-    // VX_HEADLIGHT_ORIGIN_V2
     vehicle.root.updateWorldMatrix(true, true);
 
     const frontLampVertices = [];
@@ -566,7 +564,6 @@ export function createVehicleEffects(scene, vehicle) {
     const beams = new THREE.Group();
     beams.name = "VelocityX Headlights";
 
-    // VX_VOLUMETRIC_HEADLIGHTS_V3
 
     const beamLength = 24;
     const beamRadius = 2.8;

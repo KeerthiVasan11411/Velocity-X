@@ -1,21 +1,158 @@
 import * as T from 'three';
-import {points, gates} from './raceRoute.js';
+import {points as chamonixPoints, gates as chamonixGates} from './raceRoute.js';
+import {PACIFIC_ROUTE_UV} from '../maps/pacificRaceRoute.js';
 export function createRace(scene, track) {
  const panel=document.createElement('div'); panel.style.cssText='position:fixed;top:100px;right:16px;z-index:40;background:#101923ed;color:white;padding:12px;border-radius:10px;font:14px Orbitron Variable, sans-serif;max-width:240px';
  panel.className='vx-old-race'; panel.hidden=true; panel.innerHTML='<div data-hud hidden></div>';
  document.body.append(panel); let mode='free'; const hud=panel.querySelector('[data-hud]');
  const group=new T.Group();scene.add(group);group.visible=false;
  const material=new T.MeshBasicMaterial({color:0x55e6ff});
- const vec=a=>new T.Vector3(...a);const gs=gates.map(g=>({...g,p:vec(g.p),f:vec(g.f),n:new T.Vector3(-g.f[2],0,g.f[0])}));
- const start=gs[0];
- // VX_SINGLE_ORIGINAL_FINISH: original GLB checkered strip.
- start.p.set(46.3145,36.38,389.6796);
- start.f.set(-0.9511,0,-0.3089).normalize();
- start.n.set(-start.f.z,0,start.f.x);
- start.lo=-14.9;start.hi=14.9;
- const spawn={p:new T.Vector3(53.9233,35.8592,392.1508),tangent:start.f.clone(),normal:start.n.clone()};
+ const vec=a=>new T.Vector3(...a);
+ const pacific=!!track.pacificRoute;
+ function nearestRoadY(x,z,fallback=0){let best=Infinity,y=fallback;for(const s of track.samples){const d=(s.p.x-x)**2+(s.p.z-z)**2;if(d<best){best=d;y=s.p.y;}}return y;}
+ let points,gs,start,spawn;
+ if(pacific){
+   const r=track.pacificRoute;
+   points=PACIFIC_ROUTE_UV.map(([u,v])=>{const x=r.x+u*r.span,z=r.z+v*r.span;return [x,nearestRoadY(x,z,track.getFrame().p.y),z];});
+   const safe=track.getFrame();
+   let oi=0,bd=Infinity;for(let i=0;i<points.length;i++){const p=points[i],d=(p[0]-safe.p.x)**2+(p[2]-safe.p.z)**2;if(d<bd){bd=d;oi=i;}}
+   points=points.slice(oi).concat(points.slice(0,oi));
+   const gateCount=25;
+   gs=Array.from({length:gateCount},(_,j)=>{const i=Math.floor(j*points.length/gateCount),a=vec(points[(i-2+points.length)%points.length]),b=vec(points[(i+2)%points.length]);const f=b.sub(a).setY(0).normalize(),p=vec(points[i]);return {p,f,n:new T.Vector3(-f.z,0,f.x),lo:-9,hi:9};});
+   start=gs[0];
+   // Captured directly from the approved Pacific Rush start location.
+   const PACIFIC_START = new T.Vector3(
+     -262.6076354980469,
+     24.772491455078125,
+     -8.804161071777344
+   );
+
+   const PACIFIC_ROTATION = new T.Quaternion(
+     -0.01970687136054039,
+      0.7788671851158142,
+      0.005950601305812597,
+      0.6268510222434998
+   );
+
+   const pacificForward = new T.Vector3(0,0,1)
+     .applyQuaternion(PACIFIC_ROTATION)
+     .setY(0)
+     .normalize();
+
+   const pacificRight = new T.Vector3()
+     .crossVectors(new T.Vector3(0,1,0),pacificForward)
+     .normalize();
+
+   start.p.copy(PACIFIC_START);
+   start.f.copy(pacificForward);
+   start.n.copy(pacificRight);
+   start.lo=-8;
+   start.hi=8;
+
+   // Professional staggered two-column grid.
+   // Slot 0 is pole position. Following cars alternate left/right.
+   gs = Array.from({length:8},(_,slot)=>{
+     const row=Math.floor(slot/2);
+     const side=slot%2===0 ? -1 : 1;
+
+     return {
+       p:PACIFIC_START.clone()
+         .addScaledVector(pacificForward,-row*7.5)
+         .addScaledVector(pacificRight,side*2.35),
+       f:pacificForward.clone(),
+       n:pacificRight.clone()
+     };
+   });
+
+   // Pole position sits on the captured racing line.
+   gs[0].p.copy(PACIFIC_START);
+   gs[0].f.copy(pacificForward);
+   gs[0].n.copy(pacificRight);
+spawn={
+     p:start.p.clone().addScaledVector(start.f,-7),
+     tangent:start.f.clone(),
+     normal:start.n.clone()
+   };
+ }else{
+   points=chamonixPoints;
+   gs=chamonixGates.map(g=>({...g,p:vec(g.p),f:vec(g.f),n:new T.Vector3(-g.f[2],0,g.f[0])}));
+   start=gs[0];start.p.set(46.3145,36.38,389.6796);start.f.set(-0.9511,0,-0.3089).normalize();start.n.set(-start.f.z,0,start.f.x);start.lo=-14.9;start.hi=14.9;
+   spawn={p:new T.Vector3(53.9233,35.8592,392.1508),tangent:start.f.clone(),normal:start.n.clone()};
+ }
  let online=null; const originalFrame=track.getFrame;let state='idle',next=1,lap=1,clock=0,count=3,previous=null,lapStart=0,best=Infinity,wrong=0,off=0,invalid=false,started=false,refresh=0;
- const grid=Array.from({length:8},(_,i)=>({p:start.p.clone().addScaledVector(start.f,-8-Math.floor(i/2)*8).addScaledVector(start.n,i%2?2:-2),tangent:start.f.clone()}));
+ const grid=Array.from({length:8},(_,i)=>({
+ p:start.p.clone()
+   .addScaledVector(start.f,-8-Math.floor(i/2)*8)
+   .addScaledVector(start.n,i%2?2:-2),
+ tangent:start.f.clone()
+}));
+
+if(pacific){
+ const startVisual=new T.Group();
+ startVisual.name="VX_PACIFIC_START_FINISH";
+
+ // Keep markings slightly above the road to prevent z-fighting.
+ const roadY=start.p.y+0.055;
+
+ // ----- CHECKERED START / FINISH STRIP -----
+ const stripWidth=12;
+ const stripDepth=2.4;
+ const cols=12;
+ const rows=3;
+ const cellW=stripWidth/cols;
+ const cellD=stripDepth/rows;
+
+ const whiteMat=new T.MeshBasicMaterial({
+   color:0xf4f4f4,
+   polygonOffset:true,
+   polygonOffsetFactor:-2,
+   polygonOffsetUnits:-2
+ });
+
+ const darkMat=new T.MeshBasicMaterial({
+   color:0x111111,
+   polygonOffset:true,
+   polygonOffsetFactor:-2,
+   polygonOffsetUnits:-2
+ });
+
+ for(let row=0;row<rows;row++){
+   for(let col=0;col<cols;col++){
+     const tile=new T.Mesh(
+       new T.PlaneGeometry(cellW,cellD),
+       ((row+col)&1) ? darkMat : whiteMat
+     );
+
+     tile.rotation.x=-Math.PI/2;
+
+     const lateral=-stripWidth/2+cellW/2+col*cellW;
+     const forward=-stripDepth/2+cellD/2+row*cellD;
+
+     tile.position.copy(start.p)
+       .addScaledVector(start.n,lateral)
+       .addScaledVector(start.f,forward);
+
+     tile.position.y=roadY;
+     startVisual.add(tile);
+   }
+ }
+
+
+ // Orient all PlaneGeometry markings with the road heading.
+// Tiles were already positioned in world space using start.f/start.n.
+// Only rotate each horizontal plane around Y to match the road heading.
+const markingYaw = Math.atan2(start.f.x,start.f.z);
+
+for(const marking of startVisual.children){
+    marking.rotation.set(
+        -Math.PI/2,
+        0,
+        markingYaw
+    );
+}
+
+ scene.add(startVisual);
+}
  const marker=new T.Group();group.add(marker);
  for(const side of [-1,1]){const pole=new T.Mesh(new T.BoxGeometry(.25,5,.25),material);pole.position.set(side,2.5,0);marker.add(pole);}
  const beam=new T.Mesh(new T.BoxGeometry(1,.3,.3),material);beam.position.y=5;marker.add(beam);
@@ -52,11 +189,11 @@ export function createRace(scene, track) {
 
      const checkpoint = next === 0
          ? 'FINISH LINE'
-         : 'CP ' + String(next).padStart(2, '0') + '/24';
+         : 'CP ' + String(next).padStart(2, '0') + '/' + String(gs.length-1).padStart(2,'0');
 
      const progress = next === 0
          ? 100
-         : Math.min(100, Math.max(0, (next - 1) / 24 * 100));
+         : Math.min(100, Math.max(0, (next - 1) / (gs.length-1) * 100));
 
      const warning = invalid
          ? 'OFF ROUTE / INVALID LAP'
@@ -104,7 +241,14 @@ export function createRace(scene, track) {
  let audioCount=null; function reset(){audioCount=null;lastLap=null;progress=0;attempt=0;if(mode!=='race'){stop();return;}state='countdown';panel.hidden=false;group.visible=true;next=1;lap=1;clock=0;count=3;previous=null;lapStart=0;best=Infinity;wrong=off=0;invalid=false;started=false;refresh=0;showGate();display();}
  function stop(){state='idle';panel.hidden=true;group.visible=false;hud.hidden=true;previous=null;}
  track.getFrame=(...args)=>online?online.frame:mode==='race'?spawn:originalFrame(...args);
- function prepare(slot,laps){const frame={...grid[slot],p:grid[slot].p.clone(),normal:start.n.clone()};let best=Infinity;for(const [a,b,c] of track.roadTriangles){const den=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);if(Math.abs(den)<1e-9)continue;const u=((b.z-c.z)*(frame.p.x-c.x)+(c.x-b.x)*(frame.p.z-c.z))/den;const v=((c.z-a.z)*(frame.p.x-c.x)+(a.x-c.x)*(frame.p.z-c.z))/den;if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001){const y=u*a.y+v*b.y+(1-u-v)*c.y;const d=Math.abs(y-start.p.y);if(d<best){best=d;frame.p.y=y;}}}if(!Number.isFinite(best))throw Error('Grid road missing');online={frame,laps,startAt:Infinity};mode='race';reset();}
+ function prepare(slot,laps){const frame={...grid[slot],p:grid[slot].p.clone(),normal:start.n.clone()};let best=Infinity;for(const [a,b,c] of track.roadTriangles){const den=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);if(Math.abs(den)<1e-9)continue;const u=((b.z-c.z)*(frame.p.x-c.x)+(c.x-b.x)*(frame.p.z-c.z))/den;const v=((c.z-a.z)*(frame.p.x-c.x)+(a.x-c.x)*(frame.p.z-c.z))/den;if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001){const y=u*a.y+v*b.y+(1-u-v)*c.y;const d=Math.abs(y-start.p.y);if(d<best){best=d;frame.p.y=y;}}}if(!Number.isFinite(best)){
+ if(pacific){
+  frame.p.y=nearestRoadY(frame.p.x,frame.p.z,start.p.y);
+ }else{
+  throw Error('Grid road missing');
+ }
+}
+online={frame,laps,startAt:Infinity};mode='race';reset();}
  function launch(at){if(online)online.startAt=at;}
  function endOnline(){online=null;stop();mode='free';}
 

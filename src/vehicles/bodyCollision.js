@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { ConvexGeometry } from
     "three/addons/geometries/ConvexGeometry.js";
 
-// VX_BODY_COLLISION_V5
 
 const cache = new Map();
 
@@ -167,7 +166,6 @@ export function extractBodyHull(vehicle) {
     // CONVEX HULL GENERATION
     // ========================================================
 
-    // VX_BODY_COLLISION_V5
     // Directional support-point sampling.
     // Simplify collision geometry without modifying
     // the visible vehicle model.
@@ -291,7 +289,6 @@ export function extractBodyHull(vehicle) {
     }
 
     // ========================================================
-    // BODY COLLISION DIAGNOSTICS
     // ========================================================
 
 

@@ -94,8 +94,6 @@ export function identifyPacificSurfaces(root, roads, terrain, bounds, T) {
     });
     if (!roads.length || !solidCount || bounds.isEmpty())
         throw Error('Pacific Rush V2: No road geometry was found.');
-    console.info('[Pacific Rush V2] road meshes:', addedRoads,
-        'solid meshes:', solidCount, 'non-solid decorative/background:', omitted);
 }
 
 export function installMapPicker() {

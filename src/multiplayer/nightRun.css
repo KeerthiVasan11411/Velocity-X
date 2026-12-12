@@ -58,7 +58,6 @@
     display: none;
 }
 
-/* VX_MOBILE_LAYOUT_START */
 
 @media (any-pointer: coarse) and (orientation: landscape) {
 
@@ -320,4 +319,3 @@
     }
 }
 
-/* VX_MOBILE_LAYOUT_END */

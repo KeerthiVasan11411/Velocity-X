@@ -145,7 +145,6 @@ export async function loadVehicle(id) {
             if (materials.has(material)) return;
 
             materials.add(material);
-            // VX_HD_VEHICLE_TEXTURES
             for (const texture of Object.values(material)) {
 
                 if (!texture?.isTexture) continue;

@@ -29,10 +29,8 @@ export function installShowroom(host,onSelect){
  }
  function init(){
   renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;
-/* VX_VIVID_GARAGE */
 renderer.toneMappingExposure=0.85;
 renderer.shadowMap.enabled=false;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement);
-/* VX_GARAGE_GRADE */
 renderer.domElement.style.setProperty(
     "filter",
     "contrast(1.14) saturate(1.16)",

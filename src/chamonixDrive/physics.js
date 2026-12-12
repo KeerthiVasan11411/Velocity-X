@@ -119,9 +119,6 @@ if(isRoad)roadColliders.add(collider.handle);
  });
  if(pacificGroups[0].length || pacificGroups[1].length) {
     emitPacificBatches();
-    console.info('[Pacific Rush V2] batched Rapier colliders:',colliderCount,
-      'road meshes:',pacificGroups[0].length,
-      'solid scenery:',pacificGroups[1].length);
  }
  if(!colliderCount)throw Error('No map colliders');
 

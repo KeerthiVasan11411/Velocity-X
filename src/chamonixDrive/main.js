@@ -33,6 +33,25 @@ const GRAPHICS_CONFIG = {
 };
 
 let renderQuality = "High";
+
+// Remove the obsolete saved 30 FPS cap once.
+try {
+    if (!localStorage.getItem("vx-fps-v3-migrated")) {
+        const settings = JSON.parse(
+            localStorage.getItem("vx-hud-settings") || "{}"
+        );
+
+        if (Number(settings.fpsLimit) === 30) {
+            settings.fpsLimit = 0;
+            localStorage.setItem(
+                "vx-hud-settings",
+                JSON.stringify(settings)
+            );
+        }
+
+        localStorage.setItem("vx-fps-v3-migrated","1");
+    }
+} catch {}
 let fpsLimit = 0;
 let environmentRef = null;
 
@@ -88,7 +107,6 @@ renderer.outputColorSpace=T.SRGBColorSpace;
 const ultraGraphics = createUltraGraphics(renderer);
 document.body.appendChild(renderer.domElement);
 
-// VX_VIVID_MOTORSPORT_V1
 renderer.domElement.style.filter = "contrast(1.15) saturate(1.12)";
 
 const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room).texture;room.dispose();pmrem.dispose();
@@ -153,7 +171,6 @@ root.traverse(m=>{
 }
 if(!roads.length)throw Error('Road meshes not found');
 
-// VX_ENVIRONMENT_V1
 const environment = createEnvironmentManager({
     scene,
     camera,
@@ -179,11 +196,8 @@ if(!samples.length)throw Error('No usable road spawn candidates in the selected 
 const spawn=PACIFIC_RUSH ? findPacificSafeSpawn({root,samples,roadTriangles,T}) : samples[Math.floor(samples.length/2)];const track={samples,roadTriangles,checkpoints:[],getFrame:()=>spawn,minY:bounds.min.y,limit:Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x),Math.abs(bounds.min.z),Math.abs(bounds.max.z))+100};
 
 if (PACIFIC_RUSH) {
-  // VX_PACIFIC_ROUTE_FINAL: coordinates from the authored Tahiti GLB road network.
   track.pacificRoute = { x: -526.4629736328126 + root.position.x, z: -644.6789160156251 + root.position.z, span: 1049.4176464843752, src: '/assets/maps/pacific-rush/pacific-rush-v7-bold.png?v=71' };
 }
-
-// VX_STATIC_WORLD_OPTIMIZATION_V1
 
 // Cache the transformation matrices of the static map.
 root.updateMatrixWorld(true);
@@ -201,29 +215,20 @@ root.traverse(object => {
         staticMeshCount++;
     }
 });
-
-console.info(
-    "[VelocityX Performance]",
-    staticObjectCount + " static objects optimized,",
-    staticMeshCount + " static meshes."
-);
-
-
-// VX_SPATIAL_BATCHING_V1
 const pacificOptimization = PACIFIC_RUSH
     ? optimizeStaticMap(root, scene)
     : null;
 
 let driving;function overview(){driving?.stop();controls.enabled=true;const c=bounds.getCenter(new T.Vector3());const s=bounds.getSize(new T.Vector3());const d=Math.max(s.x,s.z);controls.target.copy(c);camera.position.copy(c).add(new T.Vector3(d*.6,d*.9,d*.6));controls.update();}
 if(!PACIFIC_RUSH) installRoadSafety(scene);
-const race=createRace(scene,track); driving=createDrivingSystem({scene,camera,track,controls,race,onStart:()=>{}});overview();const net=installNetworkRace({scene,driving,race,environment});window.addEventListener('vx:lobby-open',()=>{if(!race.online)overview();});window.addEventListener('vx:free-drive',async e=>{const {car,weather,done}=e.detail;try{if(race.online||driving.active)throw Error('Driving session active');driving.selectCar(car);race.setFreeMode();environment.setMode(weather??"day");await driving.start();done(driving.active);}catch(err){console.error(err);done(false);}});// VX_WEATHER_LOCK_V1: Weather is selected before driving.
+const race=createRace(scene,track); driving=createDrivingSystem({scene,camera,track,controls,race,onStart:()=>{}});
+
+overview();const net=installNetworkRace({scene,driving,race,environment});window.addEventListener('vx:lobby-open',()=>{if(!race.online)overview();});window.addEventListener('vx:free-drive',async e=>{const {car,weather,done}=e.detail;try{if(race.online||driving.active)throw Error('Driving session active');driving.selectCar(car);race.setFreeMode();environment.setMode(weather??"day");await driving.start();done(driving.active);}catch(err){console.error(err);done(false);}});// VX_WEATHER_LOCK_V1: Weather is selected before driving.
 
 const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,setFpsLimit,getPerformanceText:()=>performanceText});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));
 
 let last=performance.now(),lastFrame=last,fpsStart=last,frames=0;renderer.setAnimationLoop(()=>{const now=performance.now();/* VX_FPS_ENGINE_V2: Simulation independent of render cap */const dt=Math.min((now-last)/1000,.05);last=now;if(!document.getElementById('vx-multiplayer')?.hidden&&!race.online){audio.update(dt,null);return;}if(driving.active){if(!motorsportHUD.paused)driving.update(dt);}else controls.update();net.update(dt);audioRight.set(1,0,0).applyQuaternion(camera.quaternion);audio.update(dt,driving.audioState,net.audioStates,{position:camera.position.toArray(),right:audioRight.toArray()},motorsportHUD.paused);motorsportHUD.update(dt);
 environment.update(dt);
-
-pacificOptimization?.update(camera, dt);
 const frameInterval = fpsLimit > 0
     ? 1000 / fpsLimit
     : 0;
@@ -251,6 +256,9 @@ if (
     ultraGraphics.render(scene, camera, renderQuality);
     frames++;
 }
-const wallElapsed=(now-fpsStart)/1000;if(wallElapsed>=.5){performanceText=`${Math.round(frames/wallElapsed)} FPS · ${ultraGraphics.sceneCalls} calls`;fpsStart=now;frames=0;}});
+const wallElapsed=(now-fpsStart)/1000;if(wallElapsed>=.5){performanceText=`${Math.round(frames/wallElapsed)} FPS Â· ${ultraGraphics.sceneCalls} calls`;fpsStart=now;frames=0;}});
 let resizeFrame=0;function fitGame(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const r=renderer.domElement.getBoundingClientRect();const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));camera.aspect=w/h;camera.updateProjectionMatrix();applyRenderQuality(w,h);renderer.setSize(w,h,false);});}addEventListener('resize',fitGame);window.visualViewport?.addEventListener('resize',fitGame);document.addEventListener('fullscreenchange',fitGame);new ResizeObserver(fitGame).observe(renderer.domElement);fitGame();
 }catch(e){console.error(e);const st=document.getElementById('vass-status'),rt=document.getElementById('vass-retry');if(st)st.textContent='FAILED TO INITIALIZE VELOCITYX: '+(e?.message||'Unknown error');if(rt)rt.hidden=false;}
+
+
+
