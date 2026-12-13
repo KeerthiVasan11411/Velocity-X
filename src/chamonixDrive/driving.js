@@ -909,6 +909,11 @@ function clearOrbitMomentum() {
     let brakeHoldTime = 0;
     let wasBrake = false;
     let wasHandbrake = false;
+
+    // VX_DRIFT_CONTACT_GRACE_V9
+    // Keeps an existing drift alive across very short road/contact seams.
+    let driftSupportGrace = 0;
+
     let travelled = 0;
 
     const step = 1 / 120;
@@ -2293,6 +2298,20 @@ function removeCurrentVehicle() {
             grounded >= 2 &&
             roadUp.lengthSq() > 0.01;
 
+        // VX_DRIFT_CONTACT_GRACE_V9
+        if (supported) {
+            driftSupportGrace = 0.18;
+        } else {
+            driftSupportGrace = Math.max(
+                0,
+                driftSupportGrace - step
+            );
+        }
+
+        const driftSupportAvailable =
+            supported ||
+            (driftActive && driftSupportGrace > 0);
+
         // NFS No Limits drift session:
         // - Handbrake (Space) or a quick Brake (S) tap while steering initiates drift.
         // - Holding S alone past brakeTapWindow without throttle cancels drift and applies real brakes.
@@ -2325,7 +2344,7 @@ function removeCurrentVehicle() {
 
         const canEnter = supported && !wallHitRecent && signedSpeed > 2 &&
             planarSpeed >= DRIFT_CONFIG.entrySpeed && steerInput !== 0;
-        const canContinue = supported && !wallHitRecent && signedSpeed > 0.8 &&
+        const canContinue = driftSupportAvailable && !wallHitRecent && signedSpeed > 0.8 &&
             planarSpeed >= DRIFT_CONFIG.exitSpeed && !intentionalBraking;
 
         if (!driftActive && !driftConsumed && canEnter && (handbrakeJustPressed || handbrake || brakeTapTrigger)) {
@@ -2410,18 +2429,18 @@ function removeCurrentVehicle() {
                 //
                 // This does NOT alter wheel steering.
 
-                if (driftCounterTime >= 0.12) {
+                // VX_LONG_DRIFT_DIRECTION_CONTROL_V11
+                if (driftCounterTime >= 0.06) {
 
                     driftSide = requestedSide;
 
                     driftCounterTime = 0;
                     driftNeutralTime = 0;
 
-                    // Begin building the new drift direction.
-                    driftDirection *= 0.35;
+                    driftDirection *= 0.10;
 
                     targetDriftDir = driftSide;
-                    targetSlipFactor = 0.82;
+                    targetSlipFactor = 0.90;
                 }
             }
 
@@ -2510,8 +2529,16 @@ function removeCurrentVehicle() {
         // D = guaranteed right steering target
         // no input = wheels may smoothly return toward center
 
+        const brakeDriftSteering =
+            brake &&
+            steerInput !== 0 &&
+            signedSpeed > 0.8 &&
+            planarSpeed >= DRIFT_CONFIG.exitSpeed;
+
         const driftSteeringEngaged =
-            driftActive || driftWeight > 0.01;
+            driftActive ||
+            driftWeight > 0.01 ||
+            brakeDriftSteering;
 
         const driverIsSteering =
             steerInput !== 0;
@@ -2557,9 +2584,33 @@ function removeCurrentVehicle() {
                     ? 18
                     : 12;
 
-        steering +=
-            (target - steering) *
-            (1 - Math.exp(-steeringResponse * step));
+        // VX_ABSOLUTE_DRIFT_STEERING_CONTROL_V14
+        //
+        // While a drift session is active, physical front-wheel
+        // direction belongs completely to the DRIVER.
+        //
+        // The vehicle may be at any rotation relative to its velocity:
+        // 90, 180, 270 or even 360 degrees.
+        //
+        // Drift trajectory/yaw assistance must never prevent A/D from
+        // changing the actual front-wheel steering direction.
+        if (driftActive && driverIsSteering) {
+
+            steering =
+                steerInput *
+                Math.max(
+                    maxSteer,
+                    driftMaxSteer
+                );
+
+        } else {
+
+            // Preserve the existing smooth steering behaviour outside
+            // active driver-controlled drifting.
+            steering +=
+                (target - steering) *
+                (1 - Math.exp(-steeringResponse * step));
+        }
 
         if (supported) {
 
@@ -2783,8 +2834,41 @@ function removeCurrentVehicle() {
                         1.35
                     );
 
+                    // VX_HIGH_SPEED_DRIFT_DIRECTION_AUTHORITY_V13
+                    const changingDriftDirection =
+                        steerInput !== 0 &&
+                        Math.abs(driftDirection) > 0.05 &&
+                        Math.sign(steerInput) !==
+                            Math.sign(driftDirection);
+
+                    const highSpeedDirectionBlend =
+                        changingDriftDirection
+                            ? THREE.MathUtils.smoothstep(
+                                surfaceSpeed * 3.6,
+                                80,
+                                160
+                            )
+                            : 0;
+
+                    const controlledDriftDirection =
+                        lerp(
+                            driftDirection,
+                            steerInput,
+                            highSpeedDirectionBlend * 0.72
+                        );
+
+                    const controlledTurnRate =
+                        lerp(
+                            turnRate,
+                            Math.max(turnRate, 0.58),
+                            highSpeedDirectionBlend
+                        );
+
                     const turn =
-                        driftDirection * turnRate * driftWeight * step;
+                        controlledDriftDirection *
+                        controlledTurnRate *
+                        driftWeight *
+                        step;
 
                     const nextDirection = physNextDir
                         .copy(direction)
@@ -2855,10 +2939,39 @@ function removeCurrentVehicle() {
                         )
                     );
 
+                    // VX_EXTREME_DRIFT_STEERING_PRIORITY_V12
+                    const absoluteHeadingError =
+                        Math.abs(headingError);
+
+                    const extremeDriftBlend =
+                        steerInput !== 0
+                            ? clamp(
+                                (
+                                    absoluteHeadingError -
+                                    100 * Math.PI / 180
+                                ) /
+                                (
+                                    55 * Math.PI / 180
+                                ),
+                                0,
+                                1
+                            )
+                            : 0;
+
+                    const headingAuthority =
+                        lerp(
+                            1.0,
+                            0.18,
+                            extremeDriftBlend
+                        );
+
                     const desiredYaw = clamp(
-                        driftDirection * turnRate * driftWeight +
+                        driftDirection *
+                            turnRate *
+                            driftWeight +
                         headingError *
-                        DRIFT_CONFIG.headingResponse,
+                            DRIFT_CONFIG.headingResponse *
+                            headingAuthority,
                         -2.2,
                         2.2
                     );
