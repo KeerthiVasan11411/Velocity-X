@@ -105,6 +105,65 @@ Additional vehicle attribution is available in:
 
 `public/assets/vehicles/CREDITS.txt`
 
+
+---
+
+## Audio Assets
+
+VelocityX uses processed sound effects derived from source recordings obtained
+from Freesound during development of the Audio V3 system.
+
+The project source records identify the following recordings as the CC0
+sources selected for the V3 audio pack:
+
+| Creator | Freesound sound ID |
+| --- | ---: |
+| magnuswaker | 581082 |
+| tbsounddesigns | 405322 |
+| Beetlemuse | 678961 |
+| TheLittleCrow | 669618 |
+| TheLittleCrow | 669623 |
+| inspire153 | 873856 |
+| Kraftaggregat | 737642 |
+| egomassive | 536769 |
+| audible-edge | 71737 |
+| audible-edge | 71738 |
+| audible-edge | 71739 |
+| craigsmith | 481702 |
+| felix.blume | 685231 |
+| orlandorizo | 591079 |
+| FunWithSound | 439242 |
+| justVova | 761685 |
+| dslrguide | 321482 |
+
+**Source platform**
+
+https://freesound.org/
+
+Individual source pages can be located using their Freesound sound IDs.
+
+**Recorded source license**
+
+Creative Commons Zero 1.0 Universal (CC0 1.0)
+
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The source recordings were processed for VelocityX using audio editing and
+FFmpeg-based conversion. Processing included operations such as extraction,
+trimming, conversion, looping, crossfading, and other game-specific audio
+preparation.
+
+The processed game audio is stored primarily under:
+
+`public/assets/audio/v3/`
+
+CC0 does not require attribution, but the original creators and sound IDs are
+retained here to preserve asset provenance and acknowledge the source
+recordings.
+
+The VelocityX project does not claim authorship of the original Freesound
+recordings.
+
 ---
 
 ## Creative Commons Attribution 4.0
