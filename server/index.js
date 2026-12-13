@@ -10,9 +10,39 @@ import { Server } from "socket.io";
 const app = express();
 const httpServer = createServer(app);
 
+const configuredOrigins = new Set(
+    String(process.env.CORS_ORIGINS || "")
+        .split(",")
+        .map(origin => origin.trim())
+        .filter(Boolean)
+);
+
+function isAllowedOrigin(origin) {
+    if (!origin) return true;
+
+    try {
+        const url = new URL(origin);
+        const hostname = url.hostname;
+
+        const isLocal =
+            hostname === "localhost" ||
+            hostname === "127.0.0.1" ||
+            hostname === "::1" ||
+            hostname.startsWith("192.168.") ||
+            hostname.startsWith("10.") ||
+            /^172\.(1[6-9]|2\d|3[01])\./.test(hostname);
+
+        return isLocal || configuredOrigins.has(origin);
+    } catch {
+        return false;
+    }
+}
+
 const io = new Server(httpServer, {
     cors: {
-        origin: true,
+        origin(origin, callback) {
+            callback(null, isAllowedOrigin(origin));
+        },
         methods: ["GET", "POST"]
     },
     maxHttpBufferSize: 16384
