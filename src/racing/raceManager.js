@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {points as chamonixPoints, gates as chamonixGates} from './raceRoute.js';
-import {PACIFIC_ROUTE_UV} from '../maps/pacificRaceRoute.js';
+import {points as chamonixPoints, gates as chamonixGates} from '../maps/chamonix/raceRoute.js';
+import {PACIFIC_ROUTE_UV} from '../maps/pacificRush/raceRoute.js';
 export function createRace(scene, track) {
  const panel=document.createElement('div'); panel.style.cssText='position:fixed;top:100px;right:16px;z-index:40;background:#101923ed;color:white;padding:12px;border-radius:10px;font:14px Orbitron Variable, sans-serif;max-width:240px';
  panel.className='vx-old-race'; panel.hidden=true; panel.innerHTML='<div data-hud hidden></div>';
