@@ -1,4 +1,4 @@
-import "./nightRun.css";
+import "../styles/lobby.css";
 import {installLobbyAudio} from "../audio/lobbyAudio.js";
 import { installShowroom } from "./showroom.js";
 import { socket } from "./socket.js";
@@ -80,7 +80,7 @@ let room = null;
       </aside>`;
     const style=document.createElement("style");
     style.textContent=`
-#vx-multiplayer{position:fixed;inset:0;z-index:10000;overflow:hidden;color:#f4f5f7;background:#151b23 url('/assets/velocityx/studio.svg') center/100% 100% no-repeat;font:14px Orbitron Variable, sans-serif;isolation:isolate}
+#vx-multiplayer{position:fixed;inset:0;z-index:10000;overflow:hidden;color:#f4f5f7;background:#151b23 url('/assets/branding/studio.svg') center/100% 100% no-repeat;font:14px Orbitron Variable, sans-serif;isolation:isolate}
 #vx-multiplayer [hidden],#vx-multiplayer[hidden],#vx-loading[hidden]{display:none!important}
 #vx-multiplayer *{box-sizing:border-box}
 #vx-multiplayer header{position:absolute;inset:0 0 auto;height:9%;display:flex;align-items:center;gap:1.2vw;padding:0 3%;background:linear-gradient(110deg,#22272f,#0e1218);border-bottom:1px solid #ffffff26;z-index:5}

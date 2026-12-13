@@ -155,8 +155,8 @@ body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important
     }
 }
 </style>
-<link rel="stylesheet" href="/src/velocityTypography.css">
-<link rel="stylesheet" href="/src/mobilePolish.css">
+<link rel="stylesheet" href="/src/styles/typography.css">
+<link rel="stylesheet" href="/src/styles/mobile.css">
 <!-- VX_REAL_MATCH_LOADER_V4 -->
 <style id="vx-real-match-loader-style">
 
@@ -1603,7 +1603,7 @@ let world=false,preview=false,finished=false;
 </script>
 <script type="module">
 function vxLoadGame(){
- import("/src/chamonixDrive/main.js").catch(error=>{console.error("VelocityX startup:",error);const retry=document.getElementById("vass-retry");if(retry)retry.hidden=false;});
+ import("/src/game/main.js").catch(error=>{console.error("VelocityX startup:",error);const retry=document.getElementById("vass-retry");if(retry)retry.hidden=false;});
 }
 if(window.vxEntranceReady)vxLoadGame();else window.addEventListener("vx:entrance-ready",vxLoadGame,{once:true});
 </script></body></html>

@@ -1,6 +1,6 @@
 import { createBodyCollider } from "../vehicles/bodyCollision.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
-import { createCockpitSystem } from "./cockpit.js";
+import { createCockpitSystem } from "../camera/cockpit.js";
 import * as THREE from "three";
 
 import {
@@ -13,7 +13,7 @@ import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 
 import {
     createPhysicsWorld
-} from "./physics.js";
+} from "./vehiclePhysics.js";
 
 export function createDrivingSystem({
     scene,
