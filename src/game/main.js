@@ -1,18 +1,18 @@
 import { optimizeStaticMap } from "../maps/staticBatching.js";
 import "@fontsource-variable/orbitron";
 import {createAudioEngine} from "../audio/audioEngine.js";
-import {installMotorsportHUD} from "./motorsportHUD.js";
+import {installMotorsportHUD} from "../ui/motorsportHUD.js";
 import { installLobby } from "../multiplayer/lobby.js";
 import { installNetworkRace } from "../multiplayer/networkRace.js";
 installLobby(); installMapPicker();
 import {createRace} from "../racing/raceManager.js";
-import {installRoadSafety} from "./roadSafety.js";
+import {installRoadSafety} from "../physics/roadSafety.js";
 import * as T from "three";
-import {createUltraGraphics} from "./ultraGraphics.js";
+import {createUltraGraphics} from "../graphics/ultraGraphics.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
-import {createDrivingSystem} from "./driving.js";
+import {createDrivingSystem} from "../physics/driving.js";
 import { PACIFIC_RUSH, identifyPacificSurfaces, installMapPicker } from "../maps/pacificRush.js"; // VX_PACIFIC_RUSH_V1
 import {findPacificSafeSpawn} from "../maps/pacificSpawn.js"; // VX_PACIFIC_SAFE_SPAWN_V3
 import {createEnvironmentManager} from "../environment/environmentManager.js";
@@ -113,7 +113,7 @@ const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scen
 const ambient = new T.HemisphereLight(0xffffff, 0x555555, 1.25);
 scene.add(ambient);const sun=new T.DirectionalLight(0xffffff,1.65);sun.position.set(3000,6000,2000);scene.add(sun);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxDistance=30000;
-const root=(await new GLTFLoader().loadAsync(PACIFIC_RUSH ? '/assets/maps/pacific-rush/tahiti_maze.glb' : '/assets/chamonix/map.glb')).scene;root.scale.setScalar(PACIFIC_RUSH ? 1 : .01);scene.add(root);scene.updateMatrixWorld(true);
+const root=(await new GLTFLoader().loadAsync(PACIFIC_RUSH ? '/assets/maps/pacific-rush/tahiti_maze.glb' : '/assets/maps/chamonix/map.glb')).scene;root.scale.setScalar(PACIFIC_RUSH ? 1 : .01);scene.add(root);scene.updateMatrixWorld(true);
 
 // High-quality environment texture filtering.
 const maxAnisotropy = Math.min(

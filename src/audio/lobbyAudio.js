@@ -21,7 +21,7 @@ export function installLobbyAudio(panel,socket){
    if(ctx.state!=="running")await ctx.resume();
    if(ctx.state!=="running")return;sync();
    if(!started){started=true;tone(110,.65,.10,0,165);tone(330,.55,.06,.12);tone(660,.5,.045,.26);}
-   if(!source&&!loading){loading=true;try{const r=await fetch("/assets/velocityx/lobby-cinematic.ogg");if(!r.ok)throw Error("Lobby soundtrack missing");buffer=await ctx.decodeAudioData(await r.arrayBuffer());source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(music);source.start();sync();}finally{loading=false;}}
+   if(!source&&!loading){loading=true;try{const r=await fetch("/assets/audio/lobby/lobby-cinematic.ogg");if(!r.ok)throw Error("Lobby soundtrack missing");buffer=await ctx.decodeAudioData(await r.arrayBuffer());source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(music);source.start();sync();}finally{loading=false;}}
   }catch(e){console.warn("Lobby audio:",e);}
  }
  for(const event of ["pointerdown","pointerup","touchend","click","keydown"]) window.addEventListener(event,unlock,{capture:true,passive:true});
