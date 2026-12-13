@@ -13,8 +13,10 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {createDrivingSystem} from "../physics/driving.js";
-import { PACIFIC_RUSH, identifyPacificSurfaces, installMapPicker } from "../maps/pacificRush.js"; // VX_PACIFIC_RUSH_V1
-import {findPacificSafeSpawn} from "../maps/pacificSpawn.js"; // VX_PACIFIC_SAFE_SPAWN_V3
+import { identifyChamonixSurfaces } from "../maps/chamonix/chamonix.js";
+import { findChamonixSpawn } from "../maps/chamonix/spawn.js";
+import { PACIFIC_RUSH, identifyPacificSurfaces, installMapPicker } from "../maps/pacificRush/pacificRush.js"; // VX_PACIFIC_RUSH_V1
+import {findPacificSafeSpawn} from "../maps/pacificRush/spawn.js"; // VX_PACIFIC_SAFE_SPAWN_V3
 import {createEnvironmentManager} from "../environment/environmentManager.js";
 let performanceText="";
 try {
@@ -155,20 +157,7 @@ root.traverse(object => {
 
 
 const roads=[];const terrain=[];const bounds=new T.Box3();
-if(PACIFIC_RUSH){ identifyPacificSurfaces(root,roads,terrain,bounds,T); }else{
-root.traverse(m=>{if(!m.isMesh)return;const n=m.name;
-if(/customspline|CENTER_ROUTE|^traffic_|^Sun_sun|^holo|^arrow/i.test(n)){m.visible=false;return;}
-if(/^(area[123]_road.*(?:asphalt|shortcut|wood)|insb_road_insb_road|insb_road_group3_wood)/i.test(n)){roads.push(m);bounds.union(new T.Box3().setFromObject(m));m.userData.chamonixCollider=true;}
-else if(/cliff|grasss|snow|sidewalk/i.test(n)){terrain.push(m);m.userData.chamonixCollider=true;}
-});
-// Complete visible solid map collision selection.
-let extraColliders=0;
-root.traverse(m=>{
- if(!m.isMesh || !m.visible || m.userData.chamonixCollider)return;
- if(/water|GODRASY|customspline|CENTER_ROUTE|^traffic_|^Sun_sun|^holo|^arrow/i.test(m.name))return;
- m.userData.chamonixCollider=true;extraColliders++;
-});
-}
+if(PACIFIC_RUSH){ identifyPacificSurfaces(root,roads,terrain,bounds,T); }else{ identifyChamonixSurfaces(root,roads,terrain,bounds,T); }
 if(!roads.length)throw Error('Road meshes not found');
 
 const environment = createEnvironmentManager({
@@ -193,7 +182,7 @@ let safe=true;if(!PACIFIC_RUSH) for(const x of [-1.25,0,1.25])for(const z of [-3
 if(safe)samples.push({p:point,tangent,normal});
 }}
 if(!samples.length)throw Error('No usable road spawn candidates in the selected map');
-const spawn=PACIFIC_RUSH ? findPacificSafeSpawn({root,samples,roadTriangles,T}) : samples[Math.floor(samples.length/2)];const track={samples,roadTriangles,checkpoints:[],getFrame:()=>spawn,minY:bounds.min.y,limit:Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x),Math.abs(bounds.min.z),Math.abs(bounds.max.z))+100};
+const spawn=PACIFIC_RUSH ? findPacificSafeSpawn({root,samples,roadTriangles,T}) : findChamonixSpawn({samples});const track={samples,roadTriangles,checkpoints:[],getFrame:()=>spawn,minY:bounds.min.y,limit:Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x),Math.abs(bounds.min.z),Math.abs(bounds.max.z))+100};
 
 if (PACIFIC_RUSH) {
   track.pacificRoute = { x: -526.4629736328126 + root.position.x, z: -644.6789160156251 + root.position.z, span: 1049.4176464843752, src: '/assets/maps/pacific-rush/pacific-rush-v7-bold.png?v=71' };
