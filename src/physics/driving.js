@@ -2116,14 +2116,24 @@ function removeCurrentVehicle() {
             chase.ready = false;
             // Preserve the approved Vehicle Lab angle.
 
+            const cockpitProfile = vehicle.cockpitProfile ?? {
+                lookY: -0.35,
+                lookDistance: 10,
+                fov: 75
+            };
+
             camera.near = 0.015;
-            camera.fov = 75;
+            camera.fov = cockpitProfile.fov;
             camera.far = 3000;
 
             cameraPosition.copy(vehicle.eye);
 
             cameraTarget.copy(vehicle.eye)
-                .add(new THREE.Vector3(0, -0.35, 10));
+                .add(new THREE.Vector3(
+                    0,
+                    cockpitProfile.lookY,
+                    cockpitProfile.lookDistance
+                ));
 
             root.localToWorld(cameraPosition);
             root.localToWorld(cameraTarget);
@@ -2148,7 +2158,11 @@ function removeCurrentVehicle() {
             headView.copy(headYaw).multiply(head);
             camera.up.set(0,1,0).applyQuaternion(headView);
             cameraTarget.copy(cameraPosition).add(
-                headForward.set(0,-0.35,10).applyQuaternion(headView)
+                headForward.set(
+                    0,
+                    cockpitProfile.lookY,
+                    cockpitProfile.lookDistance
+                ).applyQuaternion(headView)
             );
             camera.lookAt(cameraTarget);
 
@@ -2243,7 +2257,7 @@ function removeCurrentVehicle() {
 
         }
 
-        // VX_ARCADE_V8 + NFS No Limits–style drift V6
+        // VX_ARCADE_V8 + NFS No Limitsâ€“style drift V6
 
         const planarSpeed = Math.hypot(
             velocity.x,

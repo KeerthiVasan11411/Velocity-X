@@ -93,25 +93,158 @@ export async function loadVehicle(id) {
 
     });
 
-    const steering = model.getObjectByName("Steering_Wheel");
+if (config.id === "electric-fastback") {
+    const rearViewMirror = model.getObjectByName("Body_35");
+
+    if (rearViewMirror) {
+        rearViewMirror.visible = false;
+}
+}
+if (config.id === "retro-city-car") {
+    const rearViewMirror = model.getObjectByName("Body_35");
+
+    if (rearViewMirror) {
+        rearViewMirror.visible = false;
+}
+}
+if (config.id === "rear-engine-sports-coupe") {
+    const rearViewMirror = model.getObjectByName("Body_38");
+
+    if (rearViewMirror) {
+        rearViewMirror.visible = false;
+}
+}
+if (config.id === "mid-engine-supercar") {
+    const rearViewMirror = model.getObjectByName("Body_38");
+
+    if (rearViewMirror) {
+        rearViewMirror.visible = false;
+}
+}
+if (config.id === "executive-sedan") {
+    const rearViewMirror = model.getObjectByName("Body_36");
+
+    if (rearViewMirror) {
+        rearViewMirror.visible = false;
+}
+}
+
+if (config.id === "luxury-limousine") {
+    const rearViewMirror = model.getObjectByName("Body_35");
+
+    if (rearViewMirror) {
+        rearViewMirror.visible = false;
+}
+}
+
+if (config.id === "muscle-coupe") {
+    const rearViewMirror = model.getObjectByName("Body_37");
+
+    if (rearViewMirror) {
+        rearViewMirror.visible = false;
+}
+}
+
+if (config.id === "sport-sedan") {
+    const rearViewMirror = model.getObjectByName("Body_38");
+
+    if (rearViewMirror) {
+        rearViewMirror.visible = false;
+}
+}
+
+const steering = model.getObjectByName("Steering_Wheel");
 
     if (!steering) {
         throw new Error("Steering wheel not found.");
     }
 
+    root.updateMatrixWorld(true);
+
     const steeringPosition = steering.getWorldPosition(
         new THREE.Vector3()
     );
 
-    // Initial eye position derived from the steering
-    // wheel pivot. Final values require visual testing.
+    root.worldToLocal(steeringPosition);
+    // ========================================================
+    // VEHICLE-SPECIFIC COCKPIT CAMERA PROFILES
+    // ========================================================
+    // eyeOffset is relative to the steering-wheel pivot.
+    // Each vehicle can be calibrated independently.
+
+    const cockpitProfiles = {
+
+        "executive-sedan": {
+            eyeOffset: [-0.300, 0.440, -0.310],
+            lookY: -0.19,
+            lookDistance: 10,
+            fov: 73
+        },
+
+        "sport-sedan": {
+            eyeOffset: [-0.280, 0.405, -0.310],
+            lookY: -0.16,
+            lookDistance: 10,
+            fov: 73
+        },
+
+        "luxury-limousine": {
+            eyeOffset: [-0.400, 0.415, -0.340],
+            lookY: -0.15,
+            lookDistance: 10,
+            fov: 73
+        },
+
+        "boxy-off-roader": {
+            eyeOffset: [-0.430, 0.420, -0.330],
+            lookY: -0.17,
+            lookDistance: 10,
+            fov: 73
+        },
+
+        "muscle-coupe": {
+            eyeOffset: [-0.400, 0.425, -0.270],
+            lookY: -0.27,
+            lookDistance: 10,
+            fov: 73
+        },
+
+        "retro-city-car": {
+            eyeOffset: [-0.300, 0.390, -0.270],
+            lookY: -0.35,
+            lookDistance: 10,
+            fov: 75
+        },
+
+        "electric-fastback": {
+            eyeOffset: [-0.300, 0.440, -0.390],
+            lookY: -0.48,
+            lookDistance: 10,
+            fov: 75
+        },
+
+        "mid-engine-supercar": {
+            eyeOffset: [-0.380, 0.365, -0.220],
+            lookY: -0.38,
+            lookDistance: 10,
+            fov: 75
+        },
+
+        "rear-engine-sports-coupe": {
+            eyeOffset: [-0.355, 0.405, -0.215],
+            lookY: -0.62,
+            lookDistance: 10,
+            fov: 75
+        }
+
+    };
+
+    const cockpitProfile =
+        cockpitProfiles[config.id] ??
+        cockpitProfiles["executive-sedan"];
 
     const eye = steeringPosition.clone().add(
-        new THREE.Vector3(
-            -0.300,
-             0.325,
-            -0.405
-        )
+        new THREE.Vector3(...cockpitProfile.eyeOffset)
     );
 
     let triangles = 0;
@@ -145,19 +278,17 @@ export async function loadVehicle(id) {
             if (materials.has(material)) return;
 
             materials.add(material);
+
             for (const texture of Object.values(material)) {
 
                 if (!texture?.isTexture) continue;
-
                 if (optimizedTextures.has(texture)) continue;
 
                 texture.anisotropy = 16;
                 texture.needsUpdate = true;
 
                 optimizedTextures.add(texture);
-
             }
-
 
             // Clear automotive window glass.
 
@@ -174,7 +305,6 @@ export async function loadVehicle(id) {
                 material.depthWrite = false;
 
                 material.needsUpdate = true;
-
             }
 
         });
@@ -194,6 +324,7 @@ export async function loadVehicle(id) {
         steering,
         steeringBase: steering.quaternion.clone(),
         steeringPosition,
+        cockpitProfile,
         defaultEye: eye.clone(),
         eye,
         triangles,
@@ -238,5 +369,3 @@ export function disposeVehicle(vehicle) {
     textures.forEach(t => t.dispose());
 
 }
-
-

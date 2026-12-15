@@ -72,7 +72,7 @@ let room = null;
             <span>PACIFIC RUSH</span>
         </button>
     </div>
-</div><button id="vx-weather" type="button">WEATHER: DAY</button><div id="vx-connection">Disconnected</div><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
+</div><button id="vx-weather" type="button">WEATHER: DAY</button><div id="vx-connection">Disconnected</div><button id="vx-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
       <aside id="vx-console" hidden>
         <div id="vx-entry"><small>01 / DRIVER IDENTITY</small><h2>GET ON GRID</h2><label>CALL SIGN<input id="vx-callsign" placeholder="Your racing alias" maxlength="16" autocomplete="off"></label><button id="vx-create">CREATE ROOM</button><label>ROOM CODE<input id="vx-code" placeholder="Six character code" maxlength="6" autocomplete="off"></label><button id="vx-join">JOIN ROOM</button></div>
         <div id="vx-room" hidden><small>02 / RACE SESSION</small><h2 id="vx-room-code"></h2><p id="vx-count"></p><div id="vx-players"></div><label>LAPS <select id="vx-laps"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><button id="vx-room-weather" type="button">WEATHER: DAY</button><button id="vx-ready">READY</button><button id="vx-start">START RACE</button><button id="vx-leave">LEAVE ROOM</button></div>
@@ -278,6 +278,60 @@ let room = null;
 }
 
 #vx-connection{margin-left:auto;font-size:11px}
+
+#vx-fullscreen{
+    position:relative;
+    flex:0 0 auto;
+    width:42px;
+    height:38px;
+    min-width:42px;
+    padding:0!important;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:linear-gradient(180deg,#202630,#171c24)!important;
+    border:1px solid #ffffff26!important;
+    border-radius:4px!important;
+}
+
+#vx-fullscreen:hover{
+    background:#343b46!important;
+    border-color:#ff5361!important;
+}
+
+.vx-fullscreen-icon{
+    position:relative;
+    display:block;
+    width:17px;
+    height:17px;
+}
+
+.vx-fullscreen-icon::before,
+.vx-fullscreen-icon::after{
+    content:"";
+    position:absolute;
+    inset:0;
+}
+
+.vx-fullscreen-icon::before{
+    background:
+        linear-gradient(#f4f5f7,#f4f5f7) left top/6px 2px no-repeat,
+        linear-gradient(#f4f5f7,#f4f5f7) left top/2px 6px no-repeat,
+        linear-gradient(#f4f5f7,#f4f5f7) right top/6px 2px no-repeat,
+        linear-gradient(#f4f5f7,#f4f5f7) right top/2px 6px no-repeat,
+        linear-gradient(#f4f5f7,#f4f5f7) left bottom/6px 2px no-repeat,
+        linear-gradient(#f4f5f7,#f4f5f7) left bottom/2px 6px no-repeat,
+        linear-gradient(#f4f5f7,#f4f5f7) right bottom/6px 2px no-repeat,
+        linear-gradient(#f4f5f7,#f4f5f7) right bottom/2px 6px no-repeat;
+}
+
+#vx-fullscreen.is-fullscreen .vx-fullscreen-icon{
+    transform:scale(.88);
+}
+
+#vx-fullscreen.is-fullscreen{
+    border-color:#ff5361!important;
+}
 #vx-showroom{position:absolute;inset:0;pointer-events:none}
 #vx-current-map{
     position:absolute;
@@ -1571,6 +1625,88 @@ if (!loading) {
     };
 
     render();
+    const fullscreenButton = $("vx-fullscreen");
+
+    function updateFullscreenButton() {
+        const active = Boolean(document.fullscreenElement);
+
+        fullscreenButton.classList.toggle("is-fullscreen", active);
+
+        fullscreenButton.title = active
+            ? "Exit fullscreen"
+            : "Enter fullscreen";
+
+        fullscreenButton.setAttribute(
+            "aria-label",
+            active ? "Exit fullscreen" : "Enter fullscreen"
+        );
+    }
+
+    async function enterFullscreen() {
+        if (document.fullscreenElement) return true;
+
+        try {
+            await document.documentElement.requestFullscreen();
+            return true;
+        }
+        catch (error) {
+            console.warn(
+                "[VelocityX] Browser blocked automatic fullscreen:",
+                error
+            );
+
+            return false;
+        }
+    }
+
+    fullscreenButton.addEventListener("click", async event => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            }
+            else {
+                await enterFullscreen();
+            }
+        }
+        catch (error) {
+            console.warn(
+                "[VelocityX] Fullscreen toggle failed:",
+                error
+            );
+        }
+
+        updateFullscreenButton();
+    });
+
+    document.addEventListener(
+        "fullscreenchange",
+        updateFullscreenButton
+    );
+
+    updateFullscreenButton();
+
+    // Browsers require a user gesture before fullscreen is allowed.
+    // Therefore the first click/tap anywhere in the lobby attempts
+    // to put VelocityX into fullscreen automatically.
+    const autoFullscreen = async () => {
+        if (!document.fullscreenElement) {
+            await enterFullscreen();
+        }
+
+        document.removeEventListener(
+            "pointerdown",
+            autoFullscreen
+        );
+    };
+
+    document.addEventListener(
+        "pointerdown",
+        autoFullscreen,
+        { once: true }
+    );
     installLobbyAudio(panel,socket);
     socket.connect();
 }

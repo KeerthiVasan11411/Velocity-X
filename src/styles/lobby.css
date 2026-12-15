@@ -319,3 +319,26 @@
     }
 }
 
+
+#vx-multiplayer[data-screen] {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+@media (min-width: 900px) {
+
+    #vx-multiplayer header {
+        padding-left: 18px !important;
+        padding-right: 18px !important;
+    }
+
+    #vx-current-map {
+        left: 28px !important;
+        bottom: 24px !important;
+    }
+
+    #vx-free {
+        right: 22px !important;
+        bottom: 20px !important;
+    }
+}
