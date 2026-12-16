@@ -2257,7 +2257,7 @@ function removeCurrentVehicle() {
 
         }
 
-        // VX_ARCADE_V8 + NFS No Limitsâ€“style drift V6
+        // VX_ARCADE_V8 + NFS No LimitsÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“style drift V6
 
         const planarSpeed = Math.hypot(
             velocity.x,

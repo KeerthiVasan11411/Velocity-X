@@ -2,6 +2,19 @@ import * as T from "three";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+const percentile = (values, q) => {
+    if (!values.length) return 0;
+
+    const sorted = [...values].sort((a, b) => a - b);
+
+    const index = Math.min(
+        sorted.length - 1,
+        Math.floor((sorted.length - 1) * q)
+    );
+
+    return sorted[index];
+};
+
 const mix = (a, b, f) =>
     a.map((v, i) => v + (b[i] - v) * f);
 
@@ -81,17 +94,45 @@ export function receiveSnapshot(p, d, now) {
 
         p.jitter += 0.1 * (variation - p.jitter);
 
-        const desiredDelay = clamp(
-            Math.max(
-                50,
-                (p.sourceInterval || 16.67) * 3
-            ) + p.jitter * 3,
-            50,
-            250
+        // VX_NETCODE_V5_STAGE1
+        //
+        // Track recent packet timing variation separately from the
+        // long-term jitter average. The percentile reacts to short
+        // Wi-Fi/LAN bursts without permanently increasing latency.
+        p.jitterWindow ??= [];
+        p.jitterWindow.push(variation);
+
+        if (p.jitterWindow.length > 48) {
+            p.jitterWindow.shift();
+        }
+
+        const burstJitter = percentile(
+            p.jitterWindow,
+            0.90
         );
 
+        const sourceInterval =
+            p.sourceInterval || 16.67;
+
+        const desiredDelay = clamp(
+            Math.max(
+                42,
+                sourceInterval * 2.35
+            ) +
+            Math.max(
+                p.jitter * 1.5,
+                burstJitter * 1.15
+            ),
+            42,
+            220
+        );
+
+        // Increase buffering quickly when network quality drops.
+        // Reduce it slowly once the connection becomes stable.
         const gain =
-            desiredDelay > p.delay ? 0.12 : 0.015;
+            desiredDelay > p.delay
+                ? 0.18
+                : 0.025;
 
         p.delay += gain * (desiredDelay - p.delay);
 
@@ -238,10 +279,12 @@ export function sampleSnapshot(p, now, dt) {
         const error =
             desired - (p.playback + advance);
 
+        // Small playback-rate adjustments keep playback centred
+        // inside the interpolation buffer without hard snapping.
         const rate = clamp(
-            1 + error / 450,
-            0.94,
-            1.06
+            1 + error / 360,
+            0.92,
+            1.08
         );
 
         p.playback += advance * rate;
@@ -303,20 +346,43 @@ export function sampleSnapshot(p, now, dt) {
 
     const last = b.at(-1);
 
-    const raw = Math.max(0, (target - last.t) / 1000);
-    const t = Math.min(0.3, raw);
+    const raw = Math.max(
+        0,
+        (target - last.t) / 1000
+    );
 
-    // Full prediction for 100 ms, then gradual slowdown.
-    const extra = Math.max(0, t - 0.1);
+    const t = Math.min(
+        0.26,
+        raw
+    );
+
+    // VX_NETCODE_V5_STAGE1
+    //
+    // Dead-reckon briefly through a missing packet, then gradually
+    // remove velocity instead of allowing a remote vehicle to travel
+    // too far before the next authoritative snapshot arrives.
+    const fullPrediction = 0.09;
+
+    const extra = Math.max(
+        0,
+        t - fullPrediction
+    );
 
     const travel =
-        Math.min(t, 0.1) +
+        Math.min(t, fullPrediction) +
         extra -
-        extra * extra / 0.4;
+        extra * extra / 0.34;
 
-    const velocityScale = clamp(1 - extra / 0.2, 0, 1);
+    const velocityScale = clamp(
+        1 - extra / 0.17,
+        0,
+        1
+    );
 
-    p.mode = raw > 0.3 ? "HOLD" : "PREDICT";
+    p.mode =
+        raw > 0.26
+            ? "HOLD"
+            : "PREDICT";
 
     const acceleration = Math.hypot(...last.d.v) > 0.1 ? (p.motion?.acceleration || [0, 0, 0]) : [0, 0, 0];
     const angular = p.motion?.angular || [0, 0, 0];
@@ -339,40 +405,210 @@ export function sampleSnapshot(p, now, dt) {
     };
 }
 
-// VX_NETCODE_V4_STAGE3: remote trajectory reconciliation, not local rollback.
+// VX_NETCODE_V5_STAGE2
+//
+// Smooth remote trajectory reconciliation.
+//
+// The network pose remains authoritative. Visual correction is
+// preserved briefly and decayed smoothly when fresh snapshots
+// revise a predicted trajectory.
 export function reconcilePose(p, pose, dt) {
-    const target = syncVecA.fromArray(pose.p);
-    const rotation = syncYawQuat.fromArray(pose.q).normalize();
-    const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
-    const reset = !p.renderPosition || !p.lastTarget || !p.correction ||
-        p.renderPosition.distanceTo(target) > 15;
-    if (reset) {
-        p.renderPosition = target.clone();
-        p.renderRotation = rotation.clone();
-        p.correction = new T.Vector3();
-        p.rotationCorrection = new T.Quaternion();
+
+    // VX_NETCODE_V5_STAGE2_FLICKER_FIX
+    //
+    // IMPORTANT:
+    // These must be independent objects. Shared scratch vectors/quaternions
+    // are reused later in reconciliation and must never mutate the
+    // authoritative target being rendered.
+    const target =
+        new T.Vector3().fromArray(pose.p);
+
+    const rotation =
+        new T.Quaternion().fromArray(pose.q).normalize();
+
+    const step = clamp(
+        Number.isFinite(dt) ? dt : 0,
+        0,
+        0.1
+    );
+
+    const renderMissing =
+        !p.renderPosition ||
+        !p.renderRotation ||
+        !p.lastTarget ||
+        !p.correction ||
+        !p.rotationCorrection;
+
+    const errorDistance =
+        p.renderPosition
+            ? p.renderPosition.distanceTo(target)
+            : Infinity;
+
+    // Respawns, teleports and large authoritative corrections
+    // should snap directly rather than dragging across the world.
+    const hardReset =
+        renderMissing ||
+        errorDistance > 15;
+
+    if (hardReset) {
+
+        p.renderPosition =
+            target.clone();
+
+        p.renderRotation =
+            rotation.clone();
+
+        p.correction =
+            new T.Vector3();
+
+        p.rotationCorrection =
+            new T.Quaternion();
+
     } else {
-        const revised = p.lastRenderedSeq !== p.lastSeq &&
-            (p.lastMode === "PREDICT" || p.lastMode === "HOLD" || p.lastMode === "BUFFER");
+
+        const revised =
+            p.lastRenderedSeq !== p.lastSeq &&
+            (
+                p.lastMode === "PREDICT" ||
+                p.lastMode === "HOLD" ||
+                p.lastMode === "BUFFER"
+            );
+
         if (revised) {
-            const advance = clamp((p.sampleTime - p.lastSampleTime) / 1000, 0, 0.1);
-            p.correction.copy(p.renderPosition).addScaledVector(
-                syncVecB.fromArray(p.lastSampleVelocity), advance
-            ).sub(target).clampLength(0, 5);
-            p.rotationCorrection.copy(p.renderRotation).multiply(
-                syncQuatB.copy(rotation).invert()
-            ).normalize();
+
+            // Continue the previously displayed trajectory slightly
+            // before calculating correction. This reduces the small
+            // backwards snap when packets return after prediction.
+            const advance = clamp(
+                (p.sampleTime - p.lastSampleTime) / 1000,
+                0,
+                0.075
+            );
+
+            const previousVelocity =
+                Array.isArray(p.lastSampleVelocity)
+                    ? p.lastSampleVelocity
+                    : pose.v;
+
+            const projected =
+                syncVecB
+                    .copy(p.renderPosition)
+                    .addScaledVector(
+                        syncVecA.fromArray(previousVelocity),
+                        advance
+                    );
+
+            const newCorrection =
+                projected.sub(target);
+
+            const correctionDistance =
+                newCorrection.length();
+
+            // Tiny corrections are below useful visual resolution
+            // and can otherwise appear as micro-jitter.
+            if (correctionDistance < 0.015) {
+
+                p.correction.set(
+                    0,
+                    0,
+                    0
+                );
+
+            } else {
+
+                const maxCorrection =
+                    correctionDistance < 1
+                        ? 1.5
+                        : correctionDistance < 3
+                            ? 2.5
+                            : 4;
+
+                newCorrection.clampLength(
+                    0,
+                    maxCorrection
+                );
+
+                // Do not replace an existing correction instantly.
+                // Blending avoids correction-direction oscillation.
+                p.correction.lerp(
+                    newCorrection,
+                    0.72
+                );
+            }
+
+            p.rotationCorrection
+                .copy(p.renderRotation)
+                .multiply(
+                    syncQuatB
+                        .copy(rotation)
+                        .invert()
+                )
+                .normalize();
         }
-        const rate = clamp(10 + p.correction.length() * 3, 10, 25);
-        p.correction.multiplyScalar(Math.exp(-rate * step));
-        p.rotationCorrection.slerp(syncQuatB.identity(), 1 - Math.exp(-18 * step));
-        p.renderPosition.copy(target).add(p.correction);
-        p.renderRotation.copy(p.rotationCorrection).multiply(rotation).normalize();
+
+        const correctionLength =
+            p.correction.length();
+
+        // Distance-aware convergence:
+        // tiny errors = gentle
+        // large errors = faster recovery
+        const positionRate =
+            correctionLength < 0.15
+                ? 8
+                : correctionLength < 0.75
+                    ? 11
+                    : correctionLength < 2
+                        ? 15
+                        : 21;
+
+        p.correction.multiplyScalar(
+            Math.exp(
+                -positionRate * step
+            )
+        );
+
+        // Slightly gentler rotational correction avoids steering
+        // twitch when the remote car is cornering.
+        const rotationBlend =
+            1 - Math.exp(
+                -14 * step
+            );
+
+        p.rotationCorrection.slerp(
+            syncQuatB.identity(),
+            rotationBlend
+        );
+
+        p.renderPosition
+            .copy(target)
+            .add(p.correction);
+
+        p.renderRotation
+            .copy(p.rotationCorrection)
+            .multiply(rotation)
+            .normalize();
     }
-    p.lastTarget = target.clone();
-    p.lastRenderedSeq = p.lastSeq;
-    p.lastMode = p.mode;
-    p.lastSampleTime = p.sampleTime;
-    p.lastSampleVelocity = pose.v;
-    return { ...pose, p: p.renderPosition.toArray(), q: p.renderRotation.toArray() };
+
+    p.lastTarget =
+        target.clone();
+
+    p.lastRenderedSeq =
+        p.lastSeq;
+
+    p.lastMode =
+        p.mode;
+
+    p.lastSampleTime =
+        p.sampleTime;
+
+    p.lastSampleVelocity =
+        pose.v && pose.v.length >= 3
+            ? [pose.v[0], pose.v[1], pose.v[2]]
+            : [0, 0, 0];
+
+    return {
+        ...pose,
+        p: p.renderPosition.toArray(),
+        q: p.renderRotation.toArray()
+    };
 }
