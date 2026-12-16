@@ -75,7 +75,56 @@ let room = null;
 </div><button id="vx-weather" type="button">WEATHER: DAY</button><div id="vx-connection">Disconnected</div><button id="vx-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
       <aside id="vx-console" hidden>
         <div id="vx-entry"><small>01 / DRIVER IDENTITY</small><h2>GET ON GRID</h2><label>CALL SIGN<input id="vx-callsign" placeholder="Your racing alias" maxlength="16" autocomplete="off"></label><button id="vx-create">CREATE ROOM</button><label>ROOM CODE<input id="vx-code" placeholder="Six character code" maxlength="6" autocomplete="off"></label><button id="vx-join">JOIN ROOM</button></div>
-        <div id="vx-room" hidden><small>02 / RACE SESSION</small><h2 id="vx-room-code"></h2><p id="vx-count"></p><div id="vx-players"></div><label>LAPS <select id="vx-laps"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><button id="vx-room-weather" type="button">WEATHER: DAY</button><button id="vx-ready">READY</button><button id="vx-start">START RACE</button><button id="vx-leave">LEAVE ROOM</button></div>
+        <div id="vx-room" hidden>
+    <div class="vx-room-heading">
+        <div>
+            <small>02 / MULTIPLAYER</small>
+            <h2>RACE LOBBY</h2>
+        </div>
+        <div id="vx-count" class="vx-player-count">0 / 8</div>
+    </div>
+
+    <section class="vx-room-code-card">
+        <div class="vx-room-label">ROOM CODE</div>
+        <div class="vx-room-code-row">
+            <strong id="vx-room-code"></strong>
+            <button id="vx-copy-room" type="button">COPY</button>
+        </div>
+    </section>
+
+    <section class="vx-room-section">
+        <div class="vx-section-heading">DRIVERS</div>
+        <div id="vx-players" class="vx-driver-list"></div>
+    </section>
+
+    <section class="vx-room-section">
+        <div class="vx-section-heading">RACE SETTINGS</div>
+
+        <div class="vx-race-settings">
+            <label class="vx-setting-card">
+                <span>LAPS</span>
+                <select id="vx-laps">
+                    <option>1</option>
+                    <option>2</option>
+                    <option selected>3</option>
+                    <option>4</option>
+                    <option>5</option>
+                </select>
+            </label>
+
+            <div class="vx-setting-card">
+                <span>WEATHER</span>
+                <button id="vx-room-weather" type="button">DAY</button>
+            </div>
+        </div>
+    </section>
+
+    <div class="vx-room-actions">
+        <button id="vx-ready">READY</button>
+        <button id="vx-start">START RACE</button>
+        <button id="vx-leave">LEAVE ROOM</button>
+    </div>
+</div>
         <p id="vx-message" role="status"></p>
       </aside>`;
     const style=document.createElement("style");
@@ -1112,26 +1161,7 @@ if (!loading) {
 
         $("vx-room-code").textContent = room.code;
         $("vx-count").textContent =
-            `${room.players.length}/${room.maxPlayers} players
-/* VX_MAP_MENU_MOBILE_V4 */
-@media (any-pointer:coarse) and (orientation:landscape){
-    #vx-map-button{
-        min-width:74px;
-        height:32px;
-        padding:0 12px!important;
-        font-size:9px!important;
-    }
-
-    #vx-map-menu{
-        width:185px;
-    }
-
-    #vx-map-menu [data-map]{
-        min-height:36px;
-        font-size:9px!important;
-    }
-}
-`;
+            `${room.players.length} / ${room.maxPlayers}`;
 
         $("vx-laps").value = String(room.laps);
         $("vx-laps").disabled =
@@ -1142,17 +1172,52 @@ if (!loading) {
 
         for (const player of room.players) {
             const row = document.createElement("div");
-            row.className = "player";
+            row.className = "vx-driver-card";
 
-            row.textContent =
-                player.callSign + " | " + showroom.name(player.car) +
-                (player.id === room.hostId ? " [HOST]" : "") +
-                (player.id === socket.id ? " [YOU]" : "") +
-                (player.ready ? " - READY" : " - NOT READY");
+            const info = document.createElement("div");
+            info.className = "vx-driver-info";
 
-            row.style.color = player.ready
-                ? "#66e6a5" : "#c5ced8";
+            const nameRow = document.createElement("div");
+            nameRow.className = "vx-driver-name-row";
 
+            const name = document.createElement("strong");
+            name.className = "vx-driver-name";
+            name.textContent = player.callSign;
+
+            const badges = document.createElement("div");
+            badges.className = "vx-driver-badges";
+
+            if (player.id === room.hostId) {
+                const host = document.createElement("span");
+                host.className = "vx-driver-badge host";
+                host.textContent = "HOST";
+                badges.appendChild(host);
+            }
+
+            if (player.id === socket.id) {
+                const you = document.createElement("span");
+                you.className = "vx-driver-badge you";
+                you.textContent = "YOU";
+                badges.appendChild(you);
+            }
+
+            nameRow.append(name, badges);
+
+            const car = document.createElement("span");
+            car.className = "vx-driver-car";
+            car.textContent = showroom.name(player.car);
+
+            info.append(nameRow, car);
+
+            const status = document.createElement("span");
+            status.className =
+                "vx-driver-status " +
+                (player.ready ? "ready" : "waiting");
+
+            status.textContent =
+                player.ready ? "READY" : "NOT READY";
+
+            row.append(info, status);
             list.appendChild(row);
         }
 
@@ -1160,6 +1225,23 @@ if (!loading) {
             !worldReady ? "LOADING TRACK..." : me?.ready ? "NOT READY" : "READY";
     }
 
+
+    $("vx-copy-room")?.addEventListener("click", async () => {
+        if (!room?.code) return;
+
+        try {
+            await navigator.clipboard.writeText(room.code);
+
+            const button = $("vx-copy-room");
+            button.textContent = "COPIED";
+
+            setTimeout(() => {
+                if (button) button.textContent = "COPY";
+            }, 1200);
+        } catch {
+            message("Could not copy room code.");
+        }
+    });
     function request(event, data, success) {
         if (busy || !socket.connected) return;
 

@@ -342,3 +342,471 @@
         bottom: 20px !important;
     }
 }
+
+/* VelocityX race lobby */
+
+#vx-multiplayer[data-screen="multi"] #vx-console {
+    left: clamp(24px, 2.6vw, 42px);
+    top: 110px;
+    bottom: auto;
+    width: 430px;
+    max-height: calc(100vh - 140px);
+    padding: 0;
+    overflow: hidden;
+    background: linear-gradient(
+        145deg,
+        rgba(22, 15, 29, .98),
+        rgba(12, 10, 18, .97)
+    );
+    border: 1px solid rgba(255, 82, 117, .48);
+    border-radius: 8px;
+    box-shadow:
+        0 24px 60px rgba(0, 0, 0, .32),
+        inset 0 1px rgba(255, 255, 255, .035);
+}
+
+#vx-multiplayer[data-screen="multi"] #vx-entry {
+    padding: 18px;
+}
+
+#vx-room {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px 21px;
+}
+
+#vx-room[hidden] {
+    display: none !important;
+}
+
+.vx-room-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    width: 100%;
+    padding-bottom: 15px;
+    border-bottom: 1px solid rgba(255,255,255,.09);
+}
+
+.vx-room-heading > div:first-child {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.vx-room-heading small {
+    display: block;
+    margin: 0 0 7px;
+    color: #ff718e;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+
+#vx-console .vx-room-heading h2 {
+    margin: 0 !important;
+    color: #fff;
+    font-size: 23px !important;
+    font-style: italic;
+    line-height: 1;
+    letter-spacing: .02em;
+}
+
+.vx-player-count {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 45px;
+    height: 32px;
+    margin: 0;
+    padding: 0 9px;
+    color: #ff9caf;
+    background: rgba(255,82,117,.08);
+    border: 1px solid rgba(255,82,117,.30);
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.vx-room-code-card,
+.vx-room-section,
+.vx-room-actions {
+    width: 100%;
+}
+
+.vx-room-code-card {
+    padding: 13px 14px;
+    background: rgba(255,255,255,.035);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 6px;
+}
+
+.vx-room-label,
+.vx-section-heading {
+    margin-bottom: 9px;
+    color: #8992a0;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+
+.vx-section-heading {
+    margin-bottom: 8px;
+}
+
+.vx-room-code-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 14px;
+}
+
+#vx-room-code {
+    display: block;
+    width: 100%;
+    margin: 0;
+    color: #fff;
+    font-size: 24px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1;
+    letter-spacing: .15em;
+    text-align: left;
+}
+
+#vx-copy-room {
+    width: 70px !important;
+    min-width: 70px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 7px 12px !important;
+    color: #ff7893 !important;
+    background: rgba(255,82,117,.08) !important;
+    border-color: rgba(255,82,117,.45) !important;
+    font-size: 9px !important;
+}
+
+.vx-driver-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 190px;
+    overflow: auto;
+}
+
+.vx-driver-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 60px;
+    padding: 11px 13px;
+    background: linear-gradient(
+        100deg,
+        rgba(255,255,255,.045),
+        rgba(255,255,255,.018)
+    );
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 5px;
+}
+
+.vx-driver-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.vx-driver-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.vx-driver-name {
+    overflow: hidden;
+    color: #f6f7fa;
+    font-size: 12px;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vx-driver-car {
+    display: block;
+    margin-top: 5px;
+    overflow: hidden;
+    color: #8e97a4;
+    font-size: 9px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vx-driver-badges {
+    display: flex;
+    gap: 4px;
+}
+
+.vx-driver-badge {
+    padding: 3px 5px;
+    border-radius: 3px;
+    font-size: 7px;
+    font-weight: 900;
+    letter-spacing: .08em;
+}
+
+.vx-driver-badge.host {
+    color: #ffc365;
+    background: rgba(255,184,72,.10);
+    border: 1px solid rgba(255,184,72,.28);
+}
+
+.vx-driver-badge.you {
+    color: #8bb8ff;
+    background: rgba(108,161,255,.10);
+    border: 1px solid rgba(108,161,255,.28);
+}
+
+.vx-driver-status {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 70px;
+    height: 25px;
+    padding: 5px 7px;
+    border-radius: 3px;
+    font-size: 8px;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.vx-driver-status.ready {
+    color: #66e6a5;
+    background: rgba(82,224,154,.10);
+    border: 1px solid rgba(82,224,154,.28);
+}
+
+.vx-driver-status.waiting {
+    color: #9da5b0;
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.10);
+}
+
+.vx-room-section:has(.vx-race-settings) {
+    margin-bottom: 4px;
+}
+
+.vx-race-settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 10px;
+}
+
+.vx-setting-card {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+    height: 80px;
+    margin: 0 !important;
+    padding: 10px !important;
+    background: rgba(255,255,255,.03);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 5px;
+}
+
+.vx-setting-card > span {
+    display: block;
+    color: #8e97a4;
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .12em;
+}
+
+#vx-room .vx-setting-card select,
+#vx-room .vx-setting-card button {
+    width: 100%;
+    height: 38px;
+    min-height: 38px;
+    margin: 0 !important;
+    padding: 7px 9px !important;
+    color: #f3f5f8;
+    background: #1e2530;
+    border-color: rgba(255,255,255,.10);
+    font-size: 10px;
+}
+
+#vx-room-weather {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+}
+
+.vx-room-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding-top: 5px;
+}
+
+.vx-room-actions > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 14px !important;
+}
+
+#vx-ready,
+#vx-start {
+    height: 46px !important;
+    min-height: 46px !important;
+}
+
+#vx-ready {
+    color: #fff !important;
+    background: linear-gradient(90deg,#ed263f,#be1737) !important;
+    border-color: #ff3e62 !important;
+}
+
+#vx-ready:hover:not(:disabled) {
+    background: linear-gradient(90deg,#ff3656,#d41c42) !important;
+}
+
+#vx-start:not(:disabled) {
+    color: #69e7aa !important;
+    background: rgba(81,224,151,.12) !important;
+    border-color: rgba(81,224,151,.48) !important;
+}
+
+#vx-leave {
+    height: 38px !important;
+    min-height: 38px !important;
+    color: #aab0ba !important;
+    background: transparent !important;
+    border-color: rgba(255,255,255,.09) !important;
+    font-size: 9px !important;
+}
+
+#vx-leave:hover {
+    color: #ff718e !important;
+    border-color: rgba(255,82,117,.35) !important;
+}
+
+#vx-multiplayer[data-screen="multi"] #vx-message {
+    margin: 0;
+    padding: 0 20px 14px;
+}
+
+@media (max-width: 760px) {
+    #vx-multiplayer[data-screen="multi"] #vx-console {
+        left: 12px;
+        top: 72px;
+        width: min(390px, calc(100vw - 24px));
+        max-height: calc(100dvh - 84px);
+        overflow: auto;
+    }
+
+    #vx-room {
+        padding: 14px;
+    }
+
+    #vx-console .vx-room-heading h2 {
+        font-size: 19px !important;
+    }
+
+    #vx-room-code {
+        font-size: 22px;
+    }
+}
+
+@media (any-pointer: coarse) and (orientation: landscape) {
+    #vx-multiplayer[data-screen="multi"] #vx-console {
+        left: var(--safe-left) !important;
+        top: calc(var(--header-height) + 8px) !important;
+        bottom: var(--safe-bottom) !important;
+        width: min(350px, 43vw) !important;
+        max-height: none !important;
+        overflow: auto !important;
+    }
+
+    #vx-room {
+        gap: 9px;
+        padding: 12px;
+    }
+
+    .vx-room-heading {
+        padding-bottom: 9px;
+    }
+
+    #vx-console .vx-room-heading h2 {
+        font-size: 16px !important;
+    }
+
+    .vx-room-heading small,
+    .vx-room-label,
+    .vx-section-heading {
+        font-size: 7px !important;
+    }
+
+    .vx-room-code-card {
+        padding: 9px 10px;
+    }
+
+    #vx-room-code {
+        font-size: 18px;
+    }
+
+    .vx-driver-card {
+        min-height: 43px;
+        padding: 7px 9px;
+    }
+
+    .vx-driver-car {
+        margin-top: 2px;
+    }
+
+    .vx-room-section:has(.vx-race-settings) {
+        margin-bottom: 2px;
+    }
+
+    .vx-setting-card {
+        height: auto;
+        padding: 7px !important;
+    }
+
+    #vx-room .vx-setting-card select,
+    #vx-room .vx-setting-card button {
+        height: 29px;
+        min-height: 29px !important;
+    }
+
+    .vx-room-actions {
+        gap: 6px;
+        padding-top: 3px;
+    }
+
+    #vx-ready,
+    #vx-start {
+        height: 34px !important;
+        min-height: 34px !important;
+    }
+
+    #vx-leave {
+        height: 30px !important;
+        min-height: 30px !important;
+    }
+}
