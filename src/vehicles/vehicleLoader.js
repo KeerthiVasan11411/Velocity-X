@@ -12,18 +12,17 @@ export const VEHICLES = [
     ["retro-city-car", "Retro City Car"],
     ["electric-fastback", "Electric Fastback"],
     ["mid-engine-supercar", "Mid-Engine Supercar"],
-    ["rear-engine-sports-coupe", "Rear-Engine Sports Coupe"]
+    ["rear-engine-sports-coupe", "Rear-Engine Sports Coupe"],
 ].map(([id, name]) => ({
     id,
     name,
-    url: `/assets/vehicles/${id}.glb`
+    url: `/assets/vehicles/${id}.glb`,
 }));
 
 const loader = new GLTFLoader();
 
 export async function loadVehicle(id) {
-
-    const config = VEHICLES.find(v => v.id === id);
+    const config = VEHICLES.find((v) => v.id === id);
 
     if (!config) {
         throw new Error(`Unknown vehicle: ${id}`);
@@ -52,15 +51,9 @@ export async function loadVehicle(id) {
     const finalBounds = new THREE.Box3().setFromObject(root);
     const size = finalBounds.getSize(new THREE.Vector3());
 
-    const names = [
-        "Wheel_FL",
-        "Wheel_FR",
-        "Wheel_RL",
-        "Wheel_RR"
-    ];
+    const names = ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"];
 
     const wheels = names.map((name, index) => {
-
         const object = model.getObjectByName(name);
 
         if (!object) {
@@ -71,9 +64,7 @@ export async function loadVehicle(id) {
             ? object.parent.matrixWorld.clone().invert()
             : new THREE.Matrix4();
         const originInParent = new THREE.Vector3(0, 0, 0).applyMatrix4(parentInv);
-        const upInParent = new THREE.Vector3(0, 1, 0)
-            .applyMatrix4(parentInv)
-            .sub(originInParent);
+        const upInParent = new THREE.Vector3(0, 1, 0).applyMatrix4(parentInv).sub(originInParent);
 
         return {
             name,
@@ -83,77 +74,72 @@ export async function loadVehicle(id) {
             basePosition: object.position.clone(),
             upAxis: upInParent,
             baseQuaternion: object.quaternion.clone(),
-            position: object.getWorldPosition(
-                new THREE.Vector3()
-            ),
-            radius: new THREE.Box3()
-                .setFromObject(object)
-                .getSize(new THREE.Vector3()).y / 2
+            position: object.getWorldPosition(new THREE.Vector3()),
+            radius: new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3()).y / 2,
         };
-
     });
 
-if (config.id === "electric-fastback") {
-    const rearViewMirror = model.getObjectByName("Body_35");
+    if (config.id === "electric-fastback") {
+        const rearViewMirror = model.getObjectByName("Body_35");
 
-    if (rearViewMirror) {
-        rearViewMirror.visible = false;
-}
-}
-if (config.id === "retro-city-car") {
-    const rearViewMirror = model.getObjectByName("Body_35");
+        if (rearViewMirror) {
+            rearViewMirror.visible = false;
+        }
+    }
+    if (config.id === "retro-city-car") {
+        const rearViewMirror = model.getObjectByName("Body_35");
 
-    if (rearViewMirror) {
-        rearViewMirror.visible = false;
-}
-}
-if (config.id === "rear-engine-sports-coupe") {
-    const rearViewMirror = model.getObjectByName("Body_38");
+        if (rearViewMirror) {
+            rearViewMirror.visible = false;
+        }
+    }
+    if (config.id === "rear-engine-sports-coupe") {
+        const rearViewMirror = model.getObjectByName("Body_38");
 
-    if (rearViewMirror) {
-        rearViewMirror.visible = false;
-}
-}
-if (config.id === "mid-engine-supercar") {
-    const rearViewMirror = model.getObjectByName("Body_38");
+        if (rearViewMirror) {
+            rearViewMirror.visible = false;
+        }
+    }
+    if (config.id === "mid-engine-supercar") {
+        const rearViewMirror = model.getObjectByName("Body_38");
 
-    if (rearViewMirror) {
-        rearViewMirror.visible = false;
-}
-}
-if (config.id === "executive-sedan") {
-    const rearViewMirror = model.getObjectByName("Body_36");
+        if (rearViewMirror) {
+            rearViewMirror.visible = false;
+        }
+    }
+    if (config.id === "executive-sedan") {
+        const rearViewMirror = model.getObjectByName("Body_36");
 
-    if (rearViewMirror) {
-        rearViewMirror.visible = false;
-}
-}
+        if (rearViewMirror) {
+            rearViewMirror.visible = false;
+        }
+    }
 
-if (config.id === "luxury-limousine") {
-    const rearViewMirror = model.getObjectByName("Body_35");
+    if (config.id === "luxury-limousine") {
+        const rearViewMirror = model.getObjectByName("Body_35");
 
-    if (rearViewMirror) {
-        rearViewMirror.visible = false;
-}
-}
+        if (rearViewMirror) {
+            rearViewMirror.visible = false;
+        }
+    }
 
-if (config.id === "muscle-coupe") {
-    const rearViewMirror = model.getObjectByName("Body_37");
+    if (config.id === "muscle-coupe") {
+        const rearViewMirror = model.getObjectByName("Body_37");
 
-    if (rearViewMirror) {
-        rearViewMirror.visible = false;
-}
-}
+        if (rearViewMirror) {
+            rearViewMirror.visible = false;
+        }
+    }
 
-if (config.id === "sport-sedan") {
-    const rearViewMirror = model.getObjectByName("Body_38");
+    if (config.id === "sport-sedan") {
+        const rearViewMirror = model.getObjectByName("Body_38");
 
-    if (rearViewMirror) {
-        rearViewMirror.visible = false;
-}
-}
+        if (rearViewMirror) {
+            rearViewMirror.visible = false;
+        }
+    }
 
-const steering = model.getObjectByName("Steering_Wheel");
+    const steering = model.getObjectByName("Steering_Wheel");
 
     if (!steering) {
         throw new Error("Steering wheel not found.");
@@ -161,9 +147,7 @@ const steering = model.getObjectByName("Steering_Wheel");
 
     root.updateMatrixWorld(true);
 
-    const steeringPosition = steering.getWorldPosition(
-        new THREE.Vector3()
-    );
+    const steeringPosition = steering.getWorldPosition(new THREE.Vector3());
 
     root.worldToLocal(steeringPosition);
     // ========================================================
@@ -173,79 +157,73 @@ const steering = model.getObjectByName("Steering_Wheel");
     // Each vehicle can be calibrated independently.
 
     const cockpitProfiles = {
-
         "executive-sedan": {
-            eyeOffset: [-0.300, 0.440, -0.310],
+            eyeOffset: [-0.3, 0.44, -0.31],
             lookY: -0.19,
             lookDistance: 10,
-            fov: 73
+            fov: 73,
         },
 
         "sport-sedan": {
-            eyeOffset: [-0.280, 0.405, -0.310],
+            eyeOffset: [-0.28, 0.405, -0.31],
             lookY: -0.16,
             lookDistance: 10,
-            fov: 73
+            fov: 73,
         },
 
         "luxury-limousine": {
-            eyeOffset: [-0.400, 0.415, -0.340],
+            eyeOffset: [-0.4, 0.415, -0.34],
             lookY: -0.15,
             lookDistance: 10,
-            fov: 73
+            fov: 73,
         },
 
         "boxy-off-roader": {
-            eyeOffset: [-0.430, 0.420, -0.330],
+            eyeOffset: [-0.43, 0.42, -0.33],
             lookY: -0.17,
             lookDistance: 10,
-            fov: 73
+            fov: 73,
         },
 
         "muscle-coupe": {
-            eyeOffset: [-0.400, 0.425, -0.270],
+            eyeOffset: [-0.4, 0.425, -0.27],
             lookY: -0.27,
             lookDistance: 10,
-            fov: 73
+            fov: 73,
         },
 
         "retro-city-car": {
-            eyeOffset: [-0.300, 0.390, -0.270],
+            eyeOffset: [-0.3, 0.39, -0.27],
             lookY: -0.35,
             lookDistance: 10,
-            fov: 75
+            fov: 75,
         },
 
         "electric-fastback": {
-            eyeOffset: [-0.300, 0.440, -0.390],
+            eyeOffset: [-0.3, 0.44, -0.39],
             lookY: -0.48,
             lookDistance: 10,
-            fov: 75
+            fov: 75,
         },
 
         "mid-engine-supercar": {
-            eyeOffset: [-0.380, 0.365, -0.220],
+            eyeOffset: [-0.38, 0.365, -0.22],
             lookY: -0.38,
             lookDistance: 10,
-            fov: 75
+            fov: 75,
         },
 
         "rear-engine-sports-coupe": {
             eyeOffset: [-0.355, 0.405, -0.215],
             lookY: -0.62,
             lookDistance: 10,
-            fov: 75
-        }
-
+            fov: 75,
+        },
     };
 
-    const cockpitProfile =
-        cockpitProfiles[config.id] ??
-        cockpitProfiles["executive-sedan"];
+    const cockpitProfile = cockpitProfiles[config.id] ?? cockpitProfiles["executive-sedan"];
 
-    const eye = steeringPosition.clone().add(
-        new THREE.Vector3(...cockpitProfile.eyeOffset)
-    );
+    const eye = steeringPosition.clone().add(new THREE.Vector3(...cockpitProfile.eyeOffset));
 
     let triangles = 0;
     let meshes = 0;
@@ -253,8 +231,7 @@ const steering = model.getObjectByName("Steering_Wheel");
     const materials = new Set();
     const optimizedTextures = new Set();
 
-    model.traverse(object => {
-
+    model.traverse((object) => {
         if (!object.isMesh) return;
 
         meshes++;
@@ -262,25 +239,19 @@ const steering = model.getObjectByName("Steering_Wheel");
         const geometry = object.geometry;
 
         triangles += Math.floor(
-            (geometry.index
-                ? geometry.index.count
-                : geometry.attributes.position.count) / 3
+            (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3
         );
 
-        const list = Array.isArray(object.material)
-            ? object.material
-            : [object.material];
+        const list = Array.isArray(object.material) ? object.material : [object.material];
 
         // COCKPIT_LIGHTING_V1
 
-        list.forEach(material => {
-
+        list.forEach((material) => {
             if (materials.has(material)) return;
 
             materials.add(material);
 
             for (const texture of Object.values(material)) {
-
                 if (!texture?.isTexture) continue;
                 if (optimizedTextures.has(texture)) continue;
 
@@ -293,7 +264,6 @@ const steering = model.getObjectByName("Steering_Wheel");
             // Clear automotive window glass.
 
             if (material.name === "Glass") {
-
                 material.color.setHex(0xdceeff);
 
                 material.transparent = true;
@@ -306,12 +276,10 @@ const steering = model.getObjectByName("Steering_Wheel");
 
                 material.needsUpdate = true;
             }
-
         });
 
-        object.castShadow = !list.some(m => m.transparent);
+        object.castShadow = !list.some((m) => m.transparent);
         object.receiveShadow = true;
-
     });
 
     return {
@@ -329,43 +297,34 @@ const steering = model.getObjectByName("Steering_Wheel");
         eye,
         triangles,
         meshes,
-        materialCount: materials.size
+        materialCount: materials.size,
     };
-
 }
 
 export function disposeVehicle(vehicle) {
-
     const geometries = new Set();
     const materials = new Set();
     const textures = new Set();
 
-    vehicle.root.traverse(object => {
-
+    vehicle.root.traverse((object) => {
         if (!object.isMesh) return;
 
         geometries.add(object.geometry);
 
-        const list = Array.isArray(object.material)
-            ? object.material
-            : [object.material];
+        const list = Array.isArray(object.material) ? object.material : [object.material];
 
-        list.forEach(material => {
-
+        list.forEach((material) => {
             materials.add(material);
 
             for (const value of Object.values(material)) {
                 if (value?.isTexture) textures.add(value);
             }
-
         });
-
     });
 
     vehicle.root.removeFromParent();
 
-    geometries.forEach(g => g.dispose());
-    materials.forEach(m => m.dispose());
-    textures.forEach(t => t.dispose());
-
+    geometries.forEach((g) => g.dispose());
+    materials.forEach((m) => m.dispose());
+    textures.forEach((t) => t.dispose());
 }

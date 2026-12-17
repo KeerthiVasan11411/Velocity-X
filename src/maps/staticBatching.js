@@ -2,7 +2,6 @@
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export function optimizeStaticMap(root, scene) {
-
     const CELL_SIZE = 320;
     const MAX_BATCH_VERTICES = 480000;
 
@@ -22,28 +21,28 @@ export function optimizeStaticMap(root, scene) {
     }
 
     function getSignature(geometry) {
-        const attributes = Object.entries(geometry.attributes)
-            .sort(([a], [b]) => a.localeCompare(b));
+        const attributes = Object.entries(geometry.attributes).sort(([a], [b]) =>
+            a.localeCompare(b)
+        );
 
-        if (
-            attributes.some(([, attribute]) =>
-                attribute.isInterleavedBufferAttribute
-            )
-        ) {
+        if (attributes.some(([, attribute]) => attribute.isInterleavedBufferAttribute)) {
             return null;
         }
 
-        return attributes.map(([name, attribute]) => [
-            name,
-            attribute.itemSize,
-            attribute.normalized,
-            attribute.array.constructor.name,
-            attribute.gpuType ?? ""
-        ].join(":")).join("|");
+        return attributes
+            .map(([name, attribute]) =>
+                [
+                    name,
+                    attribute.itemSize,
+                    attribute.normalized,
+                    attribute.array.constructor.name,
+                    attribute.gpuType ?? "",
+                ].join(":")
+            )
+            .join("|");
     }
 
-    root.traverse(mesh => {
-
+    root.traverse((mesh) => {
         if (!mesh.isMesh) return;
         if (!visibleInHierarchy(mesh)) return;
 
@@ -101,7 +100,7 @@ export function optimizeStaticMap(root, scene) {
             Boolean(geometry.index),
             mesh.castShadow,
             mesh.receiveShadow,
-            mesh.layers.mask
+            mesh.layers.mask,
         ].join("/");
 
         let group = groups.get(key);
@@ -120,14 +119,12 @@ export function optimizeStaticMap(root, scene) {
     scene.add(renderRoot);
 
     function createBatch(meshes) {
-
         if (meshes.length < 2) return;
 
         const geometries = [];
         let merged = null;
 
         try {
-
             for (const mesh of meshes) {
                 const geometry = mesh.geometry.clone();
                 geometry.applyMatrix4(mesh.matrixWorld);
@@ -143,10 +140,7 @@ export function optimizeStaticMap(root, scene) {
 
             const first = meshes[0];
 
-            const batch = new THREE.Mesh(
-                merged,
-                first.material
-            );
+            const batch = new THREE.Mesh(merged, first.material);
 
             batch.castShadow = first.castShadow;
             batch.receiveShadow = first.receiveShadow;
@@ -164,18 +158,11 @@ export function optimizeStaticMap(root, scene) {
             for (const mesh of meshes) {
                 mesh.visible = false;
             }
-
         } catch (error) {
-
             if (merged) merged.dispose();
 
-            console.warn(
-                "Pacific static batch skipped:",
-                error
-            );
-
+            console.warn("Pacific static batch skipped:", error);
         } finally {
-
             for (const geometry of geometries) {
                 geometry.dispose();
             }
@@ -183,19 +170,13 @@ export function optimizeStaticMap(root, scene) {
     }
 
     for (const meshes of groups.values()) {
-
         let chunk = [];
         let vertexCount = 0;
 
         for (const mesh of meshes) {
+            const count = mesh.geometry.attributes.position.count;
 
-            const count =
-                mesh.geometry.attributes.position.count;
-
-            if (
-                chunk.length &&
-                vertexCount + count > MAX_BATCH_VERTICES
-            ) {
+            if (chunk.length && vertexCount + count > MAX_BATCH_VERTICES) {
                 createBatch(chunk);
                 chunk = [];
                 vertexCount = 0;
@@ -210,11 +191,10 @@ export function optimizeStaticMap(root, scene) {
 
     renderRoot.updateMatrixWorld(true);
 
-    renderRoot.traverse(object => {
+    renderRoot.traverse((object) => {
         object.matrixAutoUpdate = false;
         object.matrixWorldAutoUpdate = false;
     });
 
     return renderRoot;
 }
-

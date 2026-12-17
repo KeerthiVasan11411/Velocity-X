@@ -6,6 +6,6 @@ export const socket = io(
         autoConnect: false,
         transports: ["websocket", "polling"],
         reconnection: true,
-        timeout: 20000
+        timeout: 20000,
     }
 );

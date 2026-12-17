@@ -7,16 +7,12 @@ const percentile = (values, q) => {
 
     const sorted = [...values].sort((a, b) => a - b);
 
-    const index = Math.min(
-        sorted.length - 1,
-        Math.floor((sorted.length - 1) * q)
-    );
+    const index = Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * q));
 
     return sorted[index];
 };
 
-const mix = (a, b, f) =>
-    a.map((v, i) => v + (b[i] - v) * f);
+const mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 
 const syncQuatA = new T.Quaternion();
 const syncQuatB = new T.Quaternion();
@@ -30,30 +26,22 @@ const syncVecB = new T.Vector3();
 // VX_MULTIPLAYER_NETCODE_V4_STAGE1
 
 function snapshotInterval(current, previous) {
-
-    if (
-        Number.isFinite(current.captured) &&
-        Number.isFinite(previous.captured)
-    ) {
-        const interval =
-            current.captured - previous.captured;
+    if (Number.isFinite(current.captured) && Number.isFinite(previous.captured)) {
+        const interval = current.captured - previous.captured;
 
         if (interval > 0 && interval <= 750) {
             return interval;
         }
     }
 
-    return clamp(
-        current.sent - previous.sent,
-        1,
-        750
-    );
+    return clamp(current.sent - previous.sent, 1, 750);
 }
 
 export function receiveSnapshot(p, d, now) {
     if (p.generation !== undefined && d.generation !== p.generation) {
         p.buffer.length = 0;
-        p.playback = undefined; p.playbackRate = 1;
+        p.playback = undefined;
+        p.playbackRate = 1;
         p.lastPlaybackTime = undefined;
         p.renderPosition = null;
         p.renderRotation = null;
@@ -70,8 +58,7 @@ export function receiveSnapshot(p, d, now) {
     const previous = p.buffer.at(-1);
 
     if (p.lastSeq >= 0) {
-        p.missing = (p.missing || 0) +
-            Math.max(0, d.seq - p.lastSeq - 1);
+        p.missing = (p.missing || 0) + Math.max(0, d.seq - p.lastSeq - 1);
     }
 
     p.count = (p.count || 0) + 1;
@@ -80,21 +67,14 @@ export function receiveSnapshot(p, d, now) {
         const arrivalGap = now - p.received;
         const serverGap = snapshotInterval(d, previous.d);
 
-        const sequenceGap = Math.max(
-            1,
-            d.seq - previous.d.seq
-        );
+        const sequenceGap = Math.max(1, d.seq - previous.d.seq);
 
-        const packetInterval = clamp(
-            serverGap / sequenceGap,
-            8,
-            100
-        );
+        const packetInterval = clamp(serverGap / sequenceGap, 8, 100);
 
-        p.sourceInterval = p.sourceInterval === undefined
-            ? packetInterval
-            : p.sourceInterval +
-                0.05 * (packetInterval - p.sourceInterval);
+        p.sourceInterval =
+            p.sourceInterval === undefined
+                ? packetInterval
+                : p.sourceInterval + 0.05 * (packetInterval - p.sourceInterval);
 
         const variation = Math.abs(arrivalGap - serverGap);
 
@@ -114,50 +94,31 @@ export function receiveSnapshot(p, d, now) {
 
         const burstJitter = percentile(p.jitterWindow, 0.95);
 
-        const sourceInterval =
-            p.sourceInterval || 16.67;
+        const sourceInterval = p.sourceInterval || 16.67;
 
         // VX_LAN_SMOOTH_SYNC_V113
 
         // VX_LOW_LATENCY_SYNC_V121
 
-        const networkVariation = Math.max(
-            p.jitter * 1.75,
-            burstJitter * 1.35
-        );
+        const networkVariation = Math.max(p.jitter * 1.75, burstJitter * 1.35);
 
-        const desiredDelay = clamp(
-            Math.max(
-                35,
-                sourceInterval * 2.0
-            ) + networkVariation,
-            35,
-            180
-        );
+        const desiredDelay = clamp(Math.max(35, sourceInterval * 2.0) + networkVariation, 35, 180);
 
         // Increase buffering quickly when network quality drops.
         // Reduce it slowly once the connection becomes stable.
-        const gain =
-            desiredDelay > p.delay
-                ? 0.35
-                : 0.035;
+        const gain = desiredDelay > p.delay ? 0.35 : 0.035;
 
         p.delay += gain * (desiredDelay - p.delay);
 
-        const distance = Math.hypot(
-            ...d.p.map((v, i) => v - previous.d.p[i])
-        );
+        const distance = Math.hypot(...d.p.map((v, i) => v - previous.d.p[i]));
 
-        const expected = Math.max(
-            Math.hypot(...d.v),
-            Math.hypot(...previous.d.v)
-        ) * serverGap / 1000;
+        const expected =
+            (Math.max(Math.hypot(...d.v), Math.hypot(...previous.d.v)) * serverGap) / 1000;
 
-        if (arrivalGap > 750 ||
-            distance > Math.max(12, expected + 5)) {
-
+        if (arrivalGap > 750 || distance > Math.max(12, expected + 5)) {
             p.buffer.length = 0;
-            p.playback = undefined; p.playbackRate = 1;
+            p.playback = undefined;
+            p.playbackRate = 1;
             p.trajectoryLead = 0;
             p.trajectoryOffset = null;
             p.trajectoryRotation = null;
@@ -172,7 +133,6 @@ export function receiveSnapshot(p, d, now) {
     let t = now;
 
     if (last) {
-
         const interval = snapshotInterval(d, last.d);
 
         const predicted = last.t + interval;
@@ -183,16 +143,9 @@ export function receiveSnapshot(p, d, now) {
         if (Math.abs(drift) > 150) {
             t = Math.max(last.t + 1, now);
         } else {
-            const correction = clamp(
-                drift * 0.025,
-                -0.5,
-                0.5
-            );
+            const correction = clamp(drift * 0.025, -0.5, 0.5);
 
-            t = Math.max(
-                last.t + 1,
-                predicted + correction
-            );
+            t = Math.max(last.t + 1, predicted + correction);
         }
     }
 
@@ -200,24 +153,36 @@ export function receiveSnapshot(p, d, now) {
     if (last) {
         const seconds = snapshotInterval(d, last.d) / 1000;
         if (seconds >= 0.008 && seconds <= 0.15) {
-            motionAcceleration.fromArray(d.v)
+            motionAcceleration
+                .fromArray(d.v)
                 .sub(syncVecB.fromArray(last.d.v))
-                .multiplyScalar(1 / seconds).clampLength(0, 18);
-            motionDelta.fromArray(d.q).normalize().multiply(
-                syncQuatB.fromArray(last.d.q).normalize().invert()
-            ).normalize();
-            if (motionDelta.w < 0) motionDelta.set(-motionDelta.x, -motionDelta.y, -motionDelta.z, -motionDelta.w);
+                .multiplyScalar(1 / seconds)
+                .clampLength(0, 18);
+            motionDelta
+                .fromArray(d.q)
+                .normalize()
+                .multiply(syncQuatB.fromArray(last.d.q).normalize().invert())
+                .normalize();
+            if (motionDelta.w < 0)
+                motionDelta.set(-motionDelta.x, -motionDelta.y, -motionDelta.z, -motionDelta.w);
             const sine = Math.hypot(motionDelta.x, motionDelta.y, motionDelta.z);
-            const angular = sine > 1e-6
-                ? motionAxis.set(motionDelta.x, motionDelta.y, motionDelta.z)
-                    .multiplyScalar(Math.min(3, 2 * Math.atan2(sine, motionDelta.w) / seconds) / sine).toArray()
-                : [0, 0, 0];
+            const angular =
+                sine > 1e-6
+                    ? motionAxis
+                          .set(motionDelta.x, motionDelta.y, motionDelta.z)
+                          .multiplyScalar(
+                              Math.min(3, (2 * Math.atan2(sine, motionDelta.w)) / seconds) / sine
+                          )
+                          .toArray()
+                    : [0, 0, 0];
             const acceleration = motionAcceleration.toArray();
             const gain = 1 - Math.exp(-seconds * 18);
-            p.motion = p.motion ? {
-                acceleration: mix(p.motion.acceleration, acceleration, gain),
-                angular: mix(p.motion.angular, angular, gain)
-            } : { acceleration, angular };
+            p.motion = p.motion
+                ? {
+                      acceleration: mix(p.motion.acceleration, acceleration, gain),
+                      angular: mix(p.motion.angular, angular, gain),
+                  }
+                : { acceleration, angular };
         } else p.motion = null;
     } else p.motion = null;
     p.buffer.push({ t, d });
@@ -233,9 +198,7 @@ export function receiveSnapshot(p, d, now) {
     if (p.received !== undefined) {
         const gap = Math.max(1, now - p.received);
 
-        p.interval = p.interval
-            ? p.interval * 0.85 + gap * 0.15
-            : gap;
+        p.interval = p.interval ? p.interval * 0.85 + gap * 0.15 : gap;
 
         p.hz = 1000 / p.interval;
     }
@@ -259,11 +222,7 @@ function hermite(a, b, va, vb, f, seconds) {
 
         const margin = Math.abs(b[i] - value) * 0.15 + 0.1;
 
-        return clamp(
-            result,
-            Math.min(value, b[i]) - margin,
-            Math.max(value, b[i]) + margin
-        );
+        return clamp(result, Math.min(value, b[i]) - margin, Math.max(value, b[i]) + margin);
     });
 }
 
@@ -279,12 +238,7 @@ const vxLeadDelta = new T.Quaternion();
 // VX_TRAJECTORY_STABILITY_V123
 
 function compensateTrajectory(p, pose, now, dt) {
-
-    const step = clamp(
-        Number.isFinite(dt) ? dt : 0,
-        0,
-        0.1
-    );
+    const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
 
     const velocity = vxLeadVelocity.fromArray(pose.v);
 
@@ -292,98 +246,52 @@ function compensateTrajectory(p, pose, now, dt) {
 
     const age = Math.max(0, now - p.received);
 
-    const grounded =
-        Array.isArray(pose.contacts) &&
-        pose.contacts.filter(Boolean).length >= 3;
+    const grounded = Array.isArray(pose.contacts) && pose.contacts.filter(Boolean).length >= 3;
 
     const braking = Boolean(pose.flags?.[1]);
     const handbrake = Boolean(pose.flags?.[2]);
 
-    const acceleration =
-        vxLeadAcceleration.fromArray(
-            p.motion?.acceleration || [0, 0, 0]
-        );
+    const acceleration = vxLeadAcceleration.fromArray(p.motion?.acceleration || [0, 0, 0]);
 
-    const angular =
-        vxLeadAxis.fromArray(
-            p.motion?.angular || [0, 0, 0]
-        );
+    const angular = vxLeadAxis.fromArray(p.motion?.angular || [0, 0, 0]);
 
     const angularSpeed = angular.length();
 
     let confidence = 1;
 
-    confidence *= clamp(
-        1 - (p.jitter || 0) / 35,
-        0,
-        1
-    );
+    confidence *= clamp(1 - (p.jitter || 0) / 35, 0, 1);
 
-    confidence *= clamp(
-        (100 - age) / 65,
-        0,
-        1
-    );
+    confidence *= clamp((100 - age) / 65, 0, 1);
 
-    confidence *= clamp(
-        1 - angularSpeed / 4,
-        0.25,
-        1
-    );
+    confidence *= clamp(1 - angularSpeed / 4, 0.25, 1);
 
-    confidence *= clamp(
-        1 - acceleration.length() / 30,
-        0.35,
-        1
-    );
+    confidence *= clamp(1 - acceleration.length() / 30, 0.35, 1);
 
     if (braking) confidence *= 0.35;
 
-    if (
-        handbrake ||
-        !grounded ||
-        !p.motion ||
-        p.mode !== "INTERP"
-    ) {
+    if (handbrake || !grounded || !p.motion || p.mode !== "INTERP") {
         confidence = 0;
     }
 
     // Gradual activation at low speeds.
-    confidence *= clamp(
-        (speed - 0.15) / 1.5,
-        0,
-        1
-    );
+    confidence *= clamp((speed - 0.15) / 1.5, 0, 1);
 
-    const availableDelay = Math.max(
-        0,
-        now - p.sampleTime
-    );
+    const availableDelay = Math.max(0, now - p.sampleTime);
 
-    const desiredLead =
-        Math.min(
-            0.030,
-            availableDelay / 1000 * 0.65
-        ) * confidence;
+    const desiredLead = Math.min(0.03, (availableDelay / 1000) * 0.65) * confidence;
 
     p.trajectoryLead = desiredLead;
 
     vxLeadDisplacement
         .copy(velocity)
         .multiplyScalar(desiredLead)
-        .addScaledVector(
-            acceleration,
-            0.5 * desiredLead * desiredLead
-        );
+        .addScaledVector(acceleration, 0.5 * desiredLead * desiredLead);
 
     if (vxLeadDisplacement.dot(velocity) < 0) {
         vxLeadDisplacement.set(0, 0, 0);
     }
 
-    const horizontal = Math.hypot(
-        vxLeadDisplacement.x,
-        vxLeadDisplacement.z
-    );
+    const horizontal = Math.hypot(vxLeadDisplacement.x, vxLeadDisplacement.z);
 
     if (horizontal > 1.8) {
         const scale = 1.8 / horizontal;
@@ -391,11 +299,7 @@ function compensateTrajectory(p, pose, now, dt) {
         vxLeadDisplacement.z *= scale;
     }
 
-    vxLeadDisplacement.y = clamp(
-        vxLeadDisplacement.y,
-        -0.12,
-        0.12
-    );
+    vxLeadDisplacement.y = clamp(vxLeadDisplacement.y, -0.12, 0.12);
 
     // Smooth the actual compensation displacement,
     // not merely the prediction duration.
@@ -403,44 +307,25 @@ function compensateTrajectory(p, pose, now, dt) {
     p.trajectoryOffset ??= new T.Vector3();
     p.trajectoryRotation ??= new T.Quaternion();
 
-    const positionBlend =
-        1 - Math.exp(-14 * step);
+    const positionBlend = 1 - Math.exp(-14 * step);
 
-    p.trajectoryOffset.lerp(
-        vxLeadDisplacement,
-        positionBlend
-    );
+    p.trajectoryOffset.lerp(vxLeadDisplacement, positionBlend);
 
     // Smooth rotational compensation independently.
 
     vxLeadDelta.identity();
 
     if (angularSpeed > 1e-6) {
+        const angle = Math.min(angularSpeed * desiredLead, Math.PI / 45);
 
-        const angle = Math.min(
-            angularSpeed * desiredLead,
-            Math.PI / 45
-        );
-
-        vxLeadDelta.setFromAxisAngle(
-            angular.multiplyScalar(1 / angularSpeed),
-            angle
-        );
+        vxLeadDelta.setFromAxisAngle(angular.multiplyScalar(1 / angularSpeed), angle);
     }
 
-    const rotationBlend =
-        1 - Math.exp(-16 * step);
+    const rotationBlend = 1 - Math.exp(-16 * step);
 
-    p.trajectoryRotation.slerp(
-        vxLeadDelta,
-        rotationBlend
-    );
+    p.trajectoryRotation.slerp(vxLeadDelta, rotationBlend);
 
-    vxLeadRotation
-        .fromArray(pose.q)
-        .normalize()
-        .premultiply(p.trajectoryRotation)
-        .normalize();
+    vxLeadRotation.fromArray(pose.q).normalize().premultiply(p.trajectoryRotation).normalize();
 
     return {
         ...pose,
@@ -448,10 +333,10 @@ function compensateTrajectory(p, pose, now, dt) {
         p: [
             pose.p[0] + p.trajectoryOffset.x,
             pose.p[1] + p.trajectoryOffset.y,
-            pose.p[2] + p.trajectoryOffset.z
+            pose.p[2] + p.trajectoryOffset.z,
         ],
 
-        q: vxLeadRotation.toArray()
+        q: vxLeadRotation.toArray(),
     };
 }
 export function sampleSnapshot(p, now, dt) {
@@ -461,60 +346,36 @@ export function sampleSnapshot(p, now, dt) {
 
     const latest = b.at(-1);
 
-    const sourceInterval =
-        p.sourceInterval || 16.67;
+    const sourceInterval = p.sourceInterval || 16.67;
 
-    const safeDelay = Math.max(
-        35,
-        p.delay
-    );
+    const safeDelay = Math.max(35, p.delay);
 
-    const desired = Math.min(
-        now - safeDelay,
-        latest.t - Math.min(
-            sourceInterval * 0.5,
-            12
-        )
-    );
+    const desired = Math.min(now - safeDelay, latest.t - Math.min(sourceInterval * 0.5, 12));
 
     if (
         p.playback === undefined ||
         p.lastPlaybackTime === undefined ||
         now - p.lastPlaybackTime > 750
     ) {
-        p.playback = desired; p.playbackRate = 1;
+        p.playback = desired;
+        p.playbackRate = 1;
     } else {
+        const advance = Math.max(0, now - p.lastPlaybackTime);
 
-        const advance = Math.max(
-            0,
-            now - p.lastPlaybackTime
-        );
-
-        const error =
-            desired - (p.playback + advance);
+        const error = desired - (p.playback + advance);
 
         // Small playback-rate adjustments keep playback centred
         // inside the interpolation buffer without hard snapping.
         // VX_ADAPTIVE_PLAYBACK_V124
 
-        const jitter = Math.max(
-            0,
-            p.jitter || 0
-        );
+        const jitter = Math.max(0, p.jitter || 0);
 
-        const snapshotAge = Math.max(
-            0,
-            now - p.received
-        );
+        const snapshotAge = Math.max(0, now - p.received);
 
-        const sourceInterval =
-            p.sourceInterval || 16.67;
+        const sourceInterval = p.sourceInterval || 16.67;
 
         const networkStress = clamp(
-            Math.max(
-                jitter / 25,
-                (snapshotAge - sourceInterval * 2) / 100
-            ),
+            Math.max(jitter / 25, (snapshotAge - sourceInterval * 2) / 100),
             0,
             1
         );
@@ -522,18 +383,13 @@ export function sampleSnapshot(p, now, dt) {
         // Keep the original response on a stable LAN.
         // Allow a wider adjustment during network instability.
 
-        const adjustment =
-            0.08 + networkStress * 0.04;
+        const adjustment = 0.08 + networkStress * 0.04;
 
-        const responseWindow =
-            360 - networkStress * 100;
+        const responseWindow = 360 - networkStress * 100;
 
         // Ignore insignificant timing errors.
 
-        const effectiveError =
-            Math.abs(error) < 2
-                ? 0
-                : error;
+        const effectiveError = Math.abs(error) < 2 ? 0 : error;
 
         const desiredRate = clamp(
             1 + effectiveError / responseWindow,
@@ -544,23 +400,13 @@ export function sampleSnapshot(p, now, dt) {
         // Smooth playback-rate changes to avoid visible
         // acceleration and deceleration oscillations.
 
-        const previousRate =
-            Number.isFinite(p.playbackRate)
-                ? p.playbackRate
-                : 1;
+        const previousRate = Number.isFinite(p.playbackRate) ? p.playbackRate : 1;
 
-        const step = clamp(
-            advance / 1000,
-            0,
-            0.1
-        );
+        const step = clamp(advance / 1000, 0, 0.1);
 
-        const blend =
-            1 - Math.exp(-18 * step);
+        const blend = 1 - Math.exp(-18 * step);
 
-        p.playbackRate =
-            previousRate +
-            (desiredRate - previousRate) * blend;
+        p.playbackRate = previousRate + (desiredRate - previousRate) * blend;
 
         p.playback += advance * p.playbackRate;
     }
@@ -580,12 +426,7 @@ export function sampleSnapshot(p, now, dt) {
     if (target <= a.t) {
         p.mode = "BUFFER";
 
-        return compensateTrajectory(
-            p,
-            a.d,
-            now,
-            dt
-        );
+        return compensateTrajectory(p, a.d, now, dt);
     }
 
     if (z && target <= z.t) {
@@ -596,48 +437,35 @@ export function sampleSnapshot(p, now, dt) {
 
         const q = syncQuatA
             .fromArray(a.d.q)
-            .slerp(
-                syncQuatB.fromArray(z.d.q),
-                f
-            )
+            .slerp(syncQuatB.fromArray(z.d.q), f)
             .normalize()
             .toArray();
 
-        return compensateTrajectory(p, {
-            ...(f < 0.5 ? a.d : z.d),
+        return compensateTrajectory(
+            p,
+            {
+                ...(f < 0.5 ? a.d : z.d),
 
-            p: hermite(
-                a.d.p,
-                z.d.p,
-                a.d.v,
-                z.d.v,
-                f,
-                duration / 1000
-            ),
+                p: hermite(a.d.p, z.d.p, a.d.v, z.d.v, f, duration / 1000),
 
-            q,
-            v: mix(a.d.v, z.d.v, f),
-            spin: mix(a.d.spin, z.d.spin, f),
+                q,
+                v: mix(a.d.v, z.d.v, f),
+                spin: mix(a.d.spin, z.d.spin, f),
 
-            steer:
-                a.d.steer +
-                (z.d.steer - a.d.steer) * f
-        }, now, dt);
+                steer: a.d.steer + (z.d.steer - a.d.steer) * f,
+            },
+            now,
+            dt
+        );
     }
 
     const last = b.at(-1);
 
     p.trajectoryLead = 0;
 
-    const raw = Math.max(
-        0,
-        (target - last.t) / 1000
-    );
+    const raw = Math.max(0, (target - last.t) / 1000);
 
-    const t = Math.min(
-        0.26,
-        raw
-    );
+    const t = Math.min(0.26, raw);
 
     // VX_NETCODE_V5_STAGE1
     //
@@ -646,28 +474,16 @@ export function sampleSnapshot(p, now, dt) {
     // too far before the next authoritative snapshot arrives.
     const fullPrediction = 0.09;
 
-    const extra = Math.max(
-        0,
-        t - fullPrediction
-    );
+    const extra = Math.max(0, t - fullPrediction);
 
-    const travel =
-        Math.min(t, fullPrediction) +
-        extra -
-        extra * extra / 0.34;
+    const travel = Math.min(t, fullPrediction) + extra - (extra * extra) / 0.34;
 
-    const velocityScale = clamp(
-        1 - extra / 0.17,
-        0,
-        1
-    );
+    const velocityScale = clamp(1 - extra / 0.17, 0, 1);
 
-    p.mode =
-        raw > 0.26
-            ? "HOLD"
-            : "PREDICT";
+    p.mode = raw > 0.26 ? "HOLD" : "PREDICT";
 
-    const acceleration = Math.hypot(...last.d.v) > 0.1 ? (p.motion?.acceleration || [0, 0, 0]) : [0, 0, 0];
+    const acceleration =
+        Math.hypot(...last.d.v) > 0.1 ? p.motion?.acceleration || [0, 0, 0] : [0, 0, 0];
     const angular = p.motion?.angular || [0, 0, 0];
     // Bound prediction and prevent braking from reversing the car.
     const v = last.d.v;
@@ -677,15 +493,23 @@ export function sampleSnapshot(p, now, dt) {
     const axis = motionAxis.fromArray(angular);
     const rate = axis.length();
     const predictedQ = syncQuatA.fromArray(last.d.q).normalize();
-    if (rate > 1e-6) predictedQ.premultiply(
-        motionDelta.setFromAxisAngle(axis.multiplyScalar(1 / rate), rate * travel)
-    ).normalize();
-    return compensateTrajectory(p, {
-        ...last.d,
-        p: last.d.p.map((x, i) => x + v[i] * horizon + 0.5 * acceleration[i] * horizon * horizon),
-        q: predictedQ.toArray(),
-        v: v.map((x, i) => (x + acceleration[i] * horizon) * velocityScale)
-    }, now, dt);
+    if (rate > 1e-6)
+        predictedQ
+            .premultiply(motionDelta.setFromAxisAngle(axis.multiplyScalar(1 / rate), rate * travel))
+            .normalize();
+    return compensateTrajectory(
+        p,
+        {
+            ...last.d,
+            p: last.d.p.map(
+                (x, i) => x + v[i] * horizon + 0.5 * acceleration[i] * horizon * horizon
+            ),
+            q: predictedQ.toArray(),
+            v: v.map((x, i) => (x + acceleration[i] * horizon) * velocityScale),
+        },
+        now,
+        dt
+    );
 }
 
 // VX_NETCODE_V5_STAGE2
@@ -696,24 +520,17 @@ export function sampleSnapshot(p, now, dt) {
 // preserved briefly and decayed smoothly when fresh snapshots
 // revise a predicted trajectory.
 export function reconcilePose(p, pose, dt) {
-
     // VX_NETCODE_V5_STAGE2_FLICKER_FIX
     //
     // IMPORTANT:
     // These must be independent objects. Shared scratch vectors/quaternions
     // are reused later in reconciliation and must never mutate the
     // authoritative target being rendered.
-    const target =
-        new T.Vector3().fromArray(pose.p);
+    const target = new T.Vector3().fromArray(pose.p);
 
-    const rotation =
-        new T.Quaternion().fromArray(pose.q).normalize();
+    const rotation = new T.Quaternion().fromArray(pose.q).normalize();
 
-    const step = clamp(
-        Number.isFinite(dt) ? dt : 0,
-        0,
-        0.1
-    );
+    const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
 
     const renderMissing =
         !p.renderPosition ||
@@ -722,66 +539,40 @@ export function reconcilePose(p, pose, dt) {
         !p.correction ||
         !p.rotationCorrection;
 
-    const errorDistance =
-        p.renderPosition
-            ? p.renderPosition.distanceTo(target)
-            : Infinity;
+    const errorDistance = p.renderPosition ? p.renderPosition.distanceTo(target) : Infinity;
 
     // Respawns, teleports and large authoritative corrections
     // should snap directly rather than dragging across the world.
-    const hardReset =
-        renderMissing ||
-        errorDistance > 15;
+    const hardReset = renderMissing || errorDistance > 15;
 
     if (hardReset) {
+        p.renderPosition = target.clone();
 
-        p.renderPosition =
-            target.clone();
+        p.renderRotation = rotation.clone();
 
-        p.renderRotation =
-            rotation.clone();
+        p.correction = new T.Vector3();
 
-        p.correction =
-            new T.Vector3();
-
-        p.rotationCorrection =
-            new T.Quaternion();
-
+        p.rotationCorrection = new T.Quaternion();
     } else {
-
         const revised =
             p.lastRenderedSeq !== p.lastSeq &&
-            (
-                p.lastMode === "PREDICT" ||
-                p.lastMode === "HOLD" ||
-                p.lastMode === "BUFFER"
-            );
+            (p.lastMode === "PREDICT" || p.lastMode === "HOLD" || p.lastMode === "BUFFER");
 
         if (revised) {
-
             // Continue the previously displayed trajectory slightly
             // before calculating correction. This reduces the small
             // backwards snap when packets return after prediction.
-            const advance = clamp(
-                (p.sampleTime - p.lastSampleTime) / 1000,
-                0,
-                0.075
-            );
+            const advance = clamp((p.sampleTime - p.lastSampleTime) / 1000, 0, 0.075);
 
-            const previousVelocity =
-                Array.isArray(p.lastSampleVelocity)
-                    ? p.lastSampleVelocity
-                    : pose.v;
+            const previousVelocity = Array.isArray(p.lastSampleVelocity)
+                ? p.lastSampleVelocity
+                : pose.v;
 
             // VX_VISUAL_RECONCILIATION_V125
 
-            const projected =
-                syncVecB
-                    .copy(p.renderPosition)
-                    .addScaledVector(
-                        syncVecA.fromArray(previousVelocity),
-                        advance
-                    );
+            const projected = syncVecB
+                .copy(p.renderPosition)
+                .addScaledVector(syncVecA.fromArray(previousVelocity), advance);
 
             // Include bounded acceleration when projecting
             // the previously displayed trajectory.
@@ -792,143 +583,78 @@ export function reconcilePose(p, pose, dt) {
                 Math.hypot(...previousVelocity) > 0.3 &&
                 p.lastMode === "PREDICT"
             ) {
-                syncVecA
-                    .fromArray(p.motion.acceleration)
-                    .clampLength(0, 12);
+                syncVecA.fromArray(p.motion.acceleration).clampLength(0, 12);
 
-                projected.addScaledVector(
-                    syncVecA,
-                    0.5 * advance * advance
-                );
+                projected.addScaledVector(syncVecA, 0.5 * advance * advance);
             }
 
-            const newCorrection =
-                projected.sub(target);
+            const newCorrection = projected.sub(target);
 
-            const correctionDistance =
-                newCorrection.length();
+            const correctionDistance = newCorrection.length();
 
             // Tiny corrections are below useful visual resolution
             // and can otherwise appear as micro-jitter.
             if (correctionDistance < 0.015) {
-
-                p.correction.set(
-                    0,
-                    0,
-                    0
-                );
-
+                p.correction.set(0, 0, 0);
             } else {
-
                 const maxCorrection =
-                    correctionDistance < 1
-                        ? 1.5
-                        : correctionDistance < 3
-                            ? 2.5
-                            : 4;
+                    correctionDistance < 1 ? 1.5 : correctionDistance < 3 ? 2.5 : 4;
 
-                newCorrection.clampLength(
-                    0,
-                    maxCorrection
-                );
+                newCorrection.clampLength(0, maxCorrection);
 
                 // Do not replace an existing correction instantly.
                 // Blending avoids correction-direction oscillation.
-                const existingLength =
-                    p.correction.length();
+                const existingLength = p.correction.length();
 
                 const alignment =
-                    existingLength > 0.015 &&
-                    correctionDistance > 0.015
+                    existingLength > 0.015 && correctionDistance > 0.015
                         ? clamp(
-                            p.correction.dot(newCorrection) /
-                            (
-                                existingLength *
-                                newCorrection.length()
-                            ),
-                            -1,
-                            1
-                        )
+                              p.correction.dot(newCorrection) /
+                                  (existingLength * newCorrection.length()),
+                              -1,
+                              1
+                          )
                         : 1;
 
                 // Opposing small corrections can indicate
                 // packet-to-packet prediction oscillation.
 
-                const correctionBlend =
-                    correctionDistance > 2
-                        ? 0.88
-                        : alignment < 0
-                            ? 0.45
-                            : 0.72;
+                const correctionBlend = correctionDistance > 2 ? 0.88 : alignment < 0 ? 0.45 : 0.72;
 
-                p.correction.lerp(
-                    newCorrection,
-                    correctionBlend
-                );
+                p.correction.lerp(newCorrection, correctionBlend);
             }
 
-            const projectedRotation =
-                syncYawQuat.copy(p.renderRotation);
+            const projectedRotation = syncYawQuat.copy(p.renderRotation);
 
-            if (
-                p.motion &&
-                advance > 0 &&
-                p.lastMode === "PREDICT"
-            ) {
-                const axis =
-                    motionAxis.fromArray(
-                        p.motion.angular
-                    );
+            if (p.motion && advance > 0 && p.lastMode === "PREDICT") {
+                const axis = motionAxis.fromArray(p.motion.angular);
 
                 const angularSpeed = axis.length();
 
                 if (angularSpeed > 1e-6) {
+                    const angle = Math.min(angularSpeed * advance, Math.PI / 30);
 
-                    const angle = Math.min(
-                        angularSpeed * advance,
-                        Math.PI / 30
-                    );
+                    motionDelta.setFromAxisAngle(axis.multiplyScalar(1 / angularSpeed), angle);
 
-                    motionDelta.setFromAxisAngle(
-                        axis.multiplyScalar(
-                            1 / angularSpeed
-                        ),
-                        angle
-                    );
-
-                    projectedRotation
-                        .premultiply(motionDelta)
-                        .normalize();
+                    projectedRotation.premultiply(motionDelta).normalize();
                 }
             }
 
             p.rotationCorrection
                 .copy(projectedRotation)
-                .multiply(
-                    syncQuatB
-                        .copy(rotation)
-                        .invert()
-                )
+                .multiply(syncQuatB.copy(rotation).invert())
                 .normalize();
 
             // Suppress negligible rotational noise.
 
-            const rotationError =
-                2 * Math.acos(
-                    clamp(
-                        Math.abs(p.rotationCorrection.w),
-                        0,
-                        1
-                    )
-                );
+            const rotationError = 2 * Math.acos(clamp(Math.abs(p.rotationCorrection.w), 0, 1));
 
             if (rotationError < Math.PI / 1800) {
                 p.rotationCorrection.identity();
             }
         }
 
-        const correctionLength =
-            p.correction.length();
+        const correctionLength = p.correction.length();
 
         // Distance-aware convergence:
         // tiny errors = gentle
@@ -939,95 +665,51 @@ export function reconcilePose(p, pose, dt) {
             correctionLength < 0.15
                 ? 8
                 : correctionLength < 0.75
-                    ? 11
-                    : correctionLength < 2
-                        ? 15
-                        : 21;
+                  ? 11
+                  : correctionLength < 2
+                    ? 15
+                    : 21;
 
         // Resolve larger errors faster while retaining
         // gentle convergence for small corrections.
 
-        const urgency = clamp(
-            (correctionLength - 0.5) / 3,
-            0,
-            1
-        );
+        const urgency = clamp((correctionLength - 0.5) / 3, 0, 1);
 
-        const stationaryRecovery =
-            speed < 0.3 ? 3 : 0;
+        const stationaryRecovery = speed < 0.3 ? 3 : 0;
 
-        const positionRate = clamp(
-            basePositionRate +
-            urgency * 4 +
-            stationaryRecovery,
-            8,
-            25
-        );
+        const positionRate = clamp(basePositionRate + urgency * 4 + stationaryRecovery, 8, 25);
 
-        p.correction.multiplyScalar(
-            Math.exp(
-                -positionRate * step
-            )
-        );
+        p.correction.multiplyScalar(Math.exp(-positionRate * step));
 
         // Slightly gentler rotational correction avoids steering
         // twitch when the remote car is cornering.
-        const angularError =
-            2 * Math.acos(
-                clamp(
-                    Math.abs(p.rotationCorrection.w),
-                    0,
-                    1
-                )
-            );
+        const angularError = 2 * Math.acos(clamp(Math.abs(p.rotationCorrection.w), 0, 1));
 
-        const rotationRate =
-            14 + clamp(
-                angularError / (Math.PI / 6),
-                0,
-                1
-            ) * 6;
+        const rotationRate = 14 + clamp(angularError / (Math.PI / 6), 0, 1) * 6;
 
-        const rotationBlend =
-            1 - Math.exp(
-                -rotationRate * step
-            );
+        const rotationBlend = 1 - Math.exp(-rotationRate * step);
 
-        p.rotationCorrection.slerp(
-            syncQuatB.identity(),
-            rotationBlend
-        );
+        p.rotationCorrection.slerp(syncQuatB.identity(), rotationBlend);
 
-        p.renderPosition
-            .copy(target)
-            .add(p.correction);
+        p.renderPosition.copy(target).add(p.correction);
 
-        p.renderRotation
-            .copy(p.rotationCorrection)
-            .multiply(rotation)
-            .normalize();
+        p.renderRotation.copy(p.rotationCorrection).multiply(rotation).normalize();
     }
 
-    p.lastTarget =
-        target.clone();
+    p.lastTarget = target.clone();
 
-    p.lastRenderedSeq =
-        p.lastSeq;
+    p.lastRenderedSeq = p.lastSeq;
 
-    p.lastMode =
-        p.mode;
+    p.lastMode = p.mode;
 
-    p.lastSampleTime =
-        p.sampleTime;
+    p.lastSampleTime = p.sampleTime;
 
     p.lastSampleVelocity =
-        pose.v && pose.v.length >= 3
-            ? [pose.v[0], pose.v[1], pose.v[2]]
-            : [0, 0, 0];
+        pose.v && pose.v.length >= 3 ? [pose.v[0], pose.v[1], pose.v[2]] : [0, 0, 0];
 
     return {
         ...pose,
         p: p.renderPosition.toArray(),
-        q: p.renderRotation.toArray()
+        q: p.renderRotation.toArray(),
     };
 }

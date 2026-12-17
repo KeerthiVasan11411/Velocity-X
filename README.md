@@ -341,7 +341,6 @@ The UI integrates information such as:
 - Multiplayer status
 - Performance information
 - Map information
-- Network diagnostics where applicable
 
 ---
 

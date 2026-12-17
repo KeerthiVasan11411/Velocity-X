@@ -40,8 +40,6 @@ h3 {
     font-weight: 900;
 }
 
-
-
 /* VX Bold Typography */
 body,
 body * {
@@ -55,12 +53,17 @@ button *,
     font-weight: 900 !important;
 }
 
-h1, h2, h3,
-h1 *, h2 *, h3 * {
+h1,
+h2,
+h3,
+h1 *,
+h2 *,
+h3 * {
     font-weight: 900 !important;
 }
 
-input, select, textarea {
+input,
+select,
+textarea {
     font-weight: 800 !important;
 }
-

@@ -13,7 +13,7 @@ const httpServer = createServer(app);
 const configuredOrigins = new Set(
     String(process.env.CORS_ORIGINS || "")
         .split(",")
-        .map(origin => origin.trim())
+        .map((origin) => origin.trim())
         .filter(Boolean)
 );
 
@@ -43,9 +43,9 @@ const io = new Server(httpServer, {
         origin(origin, callback) {
             callback(null, isAllowedOrigin(origin));
         },
-        methods: ["GET", "POST"]
+        methods: ["GET", "POST"],
     },
-    maxHttpBufferSize: 16384
+    maxHttpBufferSize: 16384,
 });
 
 const PORT = Number(process.env.PORT || 3000);
@@ -59,30 +59,26 @@ function generateRoomCode() {
     let code;
 
     do {
-        code = Array.from(
-            { length: 6 },
-            () => chars[randomInt(chars.length)]
-        ).join("");
+        code = Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join("");
     } while (rooms.has(code));
 
     return code;
 }
 
 function validCallSign(value) {
-    return typeof value === "string" &&
-        /^[a-zA-Z0-9 _-]{2,16}$/.test(value.trim());
+    return typeof value === "string" && /^[a-zA-Z0-9 _-]{2,16}$/.test(value.trim());
 }
 
 function validLaps(value) {
-    return Number.isInteger(value) &&
-        value >= 1 && value <= 5;
+    return Number.isInteger(value) && value >= 1 && value <= 5;
 }
 
-function validMap(value) { return value === "chamonix" || value === "pacific-rush"; }
+function validMap(value) {
+    return value === "chamonix" || value === "pacific-rush";
+}
 
 function validWeather(value) {
-    return typeof value === "string" &&
-        Object.hasOwn(ENVIRONMENTS, value);
+    return typeof value === "string" && Object.hasOwn(ENVIRONMENTS, value);
 }
 
 function publicRoom(room) {
@@ -94,15 +90,12 @@ function publicRoom(room) {
         map: room.map,
         status: room.status,
         maxPlayers: MAX_PLAYERS,
-        players: [...room.players.values()]
+        players: [...room.players.values()],
     };
 }
 
 function broadcastRoom(room) {
-    io.to(room.code).emit(
-        "room:update",
-        publicRoom(room)
-    );
+    io.to(room.code).emit("room:update", publicRoom(room));
 }
 
 function getRoom(socket) {
@@ -120,8 +113,8 @@ function leaveRoom(socket) {
 
     if (!room) return;
 
-    if(room.status === "running") departRace(room,io,socket.id,clearReady);
-    else if(room.status !== "waiting") abortRace(room,io,"A player left the race.");
+    if (room.status === "running") departRace(room, io, socket.id, clearReady);
+    else if (room.status !== "waiting") abortRace(room, io, "A player left the race.");
     room.players.delete(socket.id);
 
     socket.leave(room.code);
@@ -145,23 +138,22 @@ app.get("/health", (req, res) => {
         game: "VelocityX",
         multiplayer: "online",
         activeRooms: rooms.size,
-        connectedPlayers: io.engine.clientsCount
+        connectedPlayers: io.engine.clientsCount,
     });
 });
 
-io.on("connection", socket => {
-
+io.on("connection", (socket) => {
     console.log("CONNECTED:", socket.id);
 
     socket.on("room:create", (data, ack) => {
-
         if (typeof ack !== "function") return;
 
-        if (!Object.hasOwn(VEHICLE_SPECS, data?.car ?? "")) return ack({ok:false,error:"Select a vehicle."});
+        if (!Object.hasOwn(VEHICLE_SPECS, data?.car ?? ""))
+            return ack({ ok: false, error: "Select a vehicle." });
         if (!validCallSign(data?.callSign)) {
             return ack({
                 ok: false,
-                error: "Invalid call sign."
+                error: "Invalid call sign.",
             });
         }
 
@@ -174,14 +166,14 @@ io.on("connection", socket => {
         if (!validWeather(weather)) {
             return ack({
                 ok: false,
-                error: "Invalid weather selection."
+                error: "Invalid weather selection.",
             });
         }
 
         if (!validLaps(laps)) {
             return ack({
                 ok: false,
-                error: "Lap count must be 1 to 5."
+                error: "Lap count must be 1 to 5.",
             });
         }
 
@@ -196,14 +188,14 @@ io.on("connection", socket => {
             weather,
             map,
             status: "waiting",
-            players: new Map()
+            players: new Map(),
         };
 
         room.players.set(socket.id, {
             id: socket.id,
             callSign: data.callSign.trim(),
             ready: false,
-            car: data.car
+            car: data.car,
         });
 
         rooms.set(code, room);
@@ -213,7 +205,7 @@ io.on("connection", socket => {
 
         ack({
             ok: true,
-            room: publicRoom(room)
+            room: publicRoom(room),
         });
 
         broadcastRoom(room);
@@ -222,14 +214,14 @@ io.on("connection", socket => {
     });
 
     socket.on("room:join", (data, ack) => {
-
         if (typeof ack !== "function") return;
 
-        if (!Object.hasOwn(VEHICLE_SPECS, data?.car ?? "")) return ack({ok:false,error:"Select a vehicle."});
+        if (!Object.hasOwn(VEHICLE_SPECS, data?.car ?? ""))
+            return ack({ ok: false, error: "Select a vehicle." });
         if (!validCallSign(data?.callSign)) {
             return ack({
                 ok: false,
-                error: "Invalid call sign."
+                error: "Invalid call sign.",
             });
         }
 
@@ -242,47 +234,45 @@ io.on("connection", socket => {
         if (!room) {
             return ack({
                 ok: false,
-                error: "Room not found."
+                error: "Room not found.",
             });
         }
 
         if (getRoom(socket) === room) {
             return ack({
                 ok: false,
-                error: "Already in this room."
+                error: "Already in this room.",
             });
         }
 
         if (room.status !== "waiting") {
             return ack({
                 ok: false,
-                error: "Race already started."
+                error: "Race already started.",
             });
         }
 
         if (room.players.size >= MAX_PLAYERS) {
             return ack({
                 ok: false,
-                error: "Room is full."
+                error: "Room is full.",
             });
         }
 
         if (validMap(data?.map) && data.map !== room.map) {
-            return ack({ok:false,error:"MAP_MISMATCH",map:room.map});
+            return ack({ ok: false, error: "MAP_MISMATCH", map: room.map });
         }
 
         const callSign = data.callSign.trim();
 
-        const duplicate = [...room.players.values()]
-            .some(player =>
-                player.callSign.toLowerCase() ===
-                callSign.toLowerCase()
-            );
+        const duplicate = [...room.players.values()].some(
+            (player) => player.callSign.toLowerCase() === callSign.toLowerCase()
+        );
 
         if (duplicate) {
             return ack({
                 ok: false,
-                error: "Call sign already taken."
+                error: "Call sign already taken.",
             });
         }
 
@@ -292,7 +282,7 @@ io.on("connection", socket => {
             id: socket.id,
             callSign,
             ready: false,
-            car: data.car
+            car: data.car,
         });
 
         socket.join(code);
@@ -302,14 +292,13 @@ io.on("connection", socket => {
 
         ack({
             ok: true,
-            room: publicRoom(room)
+            room: publicRoom(room),
         });
 
         broadcastRoom(room);
     });
 
     socket.on("room:setLaps", (data, ack) => {
-
         if (typeof ack !== "function") return;
 
         const room = getRoom(socket);
@@ -317,21 +306,21 @@ io.on("connection", socket => {
         if (!room || room.hostId !== socket.id) {
             return ack({
                 ok: false,
-                error: "Only the host can change laps."
+                error: "Only the host can change laps.",
             });
         }
 
         if (room.status !== "waiting") {
             return ack({
                 ok: false,
-                error: "Race settings are locked."
+                error: "Race settings are locked.",
             });
         }
 
         if (!validLaps(data?.laps)) {
             return ack({
                 ok: false,
-                error: "Lap count must be 1 to 5."
+                error: "Lap count must be 1 to 5.",
             });
         }
 
@@ -344,7 +333,6 @@ io.on("connection", socket => {
     });
 
     socket.on("room:setWeather", (data, ack) => {
-
         if (typeof ack !== "function") return;
 
         const room = getRoom(socket);
@@ -352,21 +340,21 @@ io.on("connection", socket => {
         if (!room || room.hostId !== socket.id) {
             return ack({
                 ok: false,
-                error: "Only the host can change weather."
+                error: "Only the host can change weather.",
             });
         }
 
         if (room.status !== "waiting") {
             return ack({
                 ok: false,
-                error: "Weather is locked during the race."
+                error: "Weather is locked during the race.",
             });
         }
 
         if (!validWeather(data?.weather)) {
             return ack({
                 ok: false,
-                error: "Invalid weather selection."
+                error: "Invalid weather selection.",
             });
         }
 
@@ -378,12 +366,11 @@ io.on("connection", socket => {
 
         ack({
             ok: true,
-            room: publicRoom(room)
+            room: publicRoom(room),
         });
     });
 
     socket.on("room:ready", (data, ack) => {
-
         if (typeof ack !== "function") return;
 
         const room = getRoom(socket);
@@ -391,14 +378,14 @@ io.on("connection", socket => {
         if (!room || room.status !== "waiting") {
             return ack({
                 ok: false,
-                error: "Room unavailable."
+                error: "Room unavailable.",
             });
         }
 
         if (typeof data?.ready !== "boolean") {
             return ack({
                 ok: false,
-                error: "Invalid ready status."
+                error: "Invalid ready status.",
             });
         }
 
@@ -409,15 +396,23 @@ io.on("connection", socket => {
         ack({ ok: true });
     });
 
-    socket.on("room:car",(data,ack)=>{
-        if(typeof ack!=="function")return;
-        const room=getRoom(socket), me=room?.players.get(socket.id);
-        if(!me||room.status!=="waiting"||me.ready||!Object.hasOwn(VEHICLE_SPECS,data?.car??""))return ack({ok:false,error:"Unready before changing vehicles."});
-        me.car=data.car;broadcastRoom(room);ack({ok:true});
+    socket.on("room:car", (data, ack) => {
+        if (typeof ack !== "function") return;
+        const room = getRoom(socket),
+            me = room?.players.get(socket.id);
+        if (
+            !me ||
+            room.status !== "waiting" ||
+            me.ready ||
+            !Object.hasOwn(VEHICLE_SPECS, data?.car ?? "")
+        )
+            return ack({ ok: false, error: "Unready before changing vehicles." });
+        me.car = data.car;
+        broadcastRoom(room);
+        ack({ ok: true });
     });
-    installRaceEvents(socket, {io,getRoom,broadcastRoom,clearReady});
-    socket.on("room:leave", ack => {
-
+    installRaceEvents(socket, { io, getRoom, broadcastRoom, clearReady });
+    socket.on("room:leave", (ack) => {
         leaveRoom(socket);
 
         if (typeof ack === "function") {
@@ -426,7 +421,6 @@ io.on("connection", socket => {
     });
 
     socket.on("disconnect", () => {
-
         leaveRoom(socket);
 
         console.log("DISCONNECTED:", socket.id);
@@ -436,7 +430,6 @@ io.on("connection", socket => {
 app.use(express.static(fileURLToPath(new URL("../dist/", import.meta.url))));
 
 httpServer.listen(PORT, "0.0.0.0", () => {
-
     console.log("==============================");
     console.log("VELOCITYX MULTIPLAYER SERVER");
     console.log("Status: ONLINE");

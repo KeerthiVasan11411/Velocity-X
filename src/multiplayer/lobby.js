@@ -1,12 +1,11 @@
 import "../styles/lobby.css";
-import {installLobbyAudio} from "../audio/lobbyAudio.js";
+import { installLobbyAudio } from "../audio/lobbyAudio.js";
 import { installShowroom } from "./showroom.js";
 import { socket } from "./socket.js";
 import { ENVIRONMENTS } from "../environment/environmentConfig.js";
 
 export function installLobby() {
-
-let room = null;
+    let room = null;
     let busy = false;
 
     let selectedWeather = "day";
@@ -19,23 +18,19 @@ let room = null;
             ? "pacific-rush"
             : "chamonix";
 
-    let selectedMap =
-        sessionStorage.getItem("vx-selected-map") || currentMap();
+    let selectedMap = sessionStorage.getItem("vx-selected-map") || currentMap();
 
-    if (!["chamonix","pacific-rush"].includes(selectedMap)) {
+    if (!["chamonix", "pacific-rush"].includes(selectedMap)) {
         selectedMap = currentMap();
     }
 
-    const mapName = map =>
-        map === "pacific-rush"
-            ? "PACIFIC RUSH"
-            : "CHAMONIX ALPS";
+    const mapName = (map) => (map === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS");
 
     function mapUrl(map) {
         const url = new URL(location.href);
 
         if (map === "pacific-rush") {
-            url.searchParams.set("vxMap","pacific-rush");
+            url.searchParams.set("vxMap", "pacific-rush");
         } else {
             url.searchParams.delete("vxMap");
         }
@@ -52,7 +47,7 @@ let room = null;
         day: "Day",
         night: "Night",
         evening: "Evening",
-        snow: "Snow"
+        snow: "Snow",
     });
 
     const panel = document.createElement("section");
@@ -127,8 +122,8 @@ let room = null;
 </div>
         <p id="vx-message" role="status"></p>
       </aside>`;
-    const style=document.createElement("style");
-    style.textContent=`
+    const style = document.createElement("style");
+    style.textContent = `
 #vx-multiplayer{position:fixed;inset:0;z-index:10000;overflow:hidden;color:#f4f5f7;background:#151b23 url('/assets/branding/studio.svg') center/100% 100% no-repeat;font:14px Orbitron Variable, sans-serif;isolation:isolate}
 #vx-multiplayer [hidden],#vx-multiplayer[hidden],#vx-loading[hidden]{display:none!important}
 #vx-multiplayer *{box-sizing:border-box}
@@ -595,37 +590,43 @@ let room = null;
     }
 }
 `;
-document.head.appendChild(style);
+    document.head.appendChild(style);
     document.body.appendChild(panel);
     panel.appendChild(panel.querySelector("#vx-free"));
-    const loading =
-    document.getElementById("vx-loading");
+    const loading = document.getElementById("vx-loading");
 
-if (!loading) {
-    throw new Error(
-        "VelocityX match loader is missing"
-    );
-}
-    let loadingId=null;
-    let revealToken=0;
-    function hideLoading(){loadingId=null;++revealToken;loading.hidden=true;}
-    function revealWorld(){const t=++revealToken;loadingId=null;const anim=loading.animate([{opacity:1},{opacity:0}],{duration:450,easing:"ease-out"});anim.finished.then(()=>{if(t===revealToken)loading.hidden=true;}).catch(()=>{});}
-
-
-
+    if (!loading) {
+        throw new Error("VelocityX match loader is missing");
+    }
+    let loadingId = null;
+    let revealToken = 0;
+    function hideLoading() {
+        loadingId = null;
+        ++revealToken;
+        loading.hidden = true;
+    }
+    function revealWorld() {
+        const t = ++revealToken;
+        loadingId = null;
+        const anim = loading.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 450,
+            easing: "ease-out",
+        });
+        anim.finished
+            .then(() => {
+                if (t === revealToken) loading.hidden = true;
+            })
+            .catch(() => {});
+    }
 
     panel.hidden = false;
 
-
-    const $ = id => document.getElementById(id);
+    const $ = (id) => document.getElementById(id);
 
     const weatherDialog = document.createElement("dialog");
 
     weatherDialog.id = "vx-weather-dialog";
-    weatherDialog.setAttribute(
-        "aria-labelledby",
-        "vx-weather-title"
-    );
+    weatherDialog.setAttribute("aria-labelledby", "vx-weather-title");
 
     weatherDialog.innerHTML = `
         <div class="vx-weather-heading">
@@ -812,29 +813,23 @@ if (!loading) {
 
         if (!room) return true;
 
-        return socket.connected &&
-            room.hostId === socket.id &&
-            room.status === "waiting";
+        return socket.connected && room.hostId === socket.id && room.status === "waiting";
     }
 
     function currentWeather() {
         const mode = room ? room.weather : selectedWeather;
 
-        return Object.hasOwn(ENVIRONMENTS, mode)
-            ? mode
-            : "day";
+        return Object.hasOwn(ENVIRONMENTS, mode) ? mode : "day";
     }
 
     function renderWeather() {
         const mode = currentWeather();
-        const label = "WEATHER: " +
-            weatherNames[mode].toUpperCase();
+        const label = "WEATHER: " + weatherNames[mode].toUpperCase();
 
         $("vx-weather").textContent = label;
         $("vx-room-weather").textContent = label;
 
-        $("vx-weather").hidden =
-            panel.dataset.screen !== "garage";
+        $("vx-weather").hidden = panel.dataset.screen !== "garage";
 
         $("vx-weather").disabled = !canChangeWeather();
         $("vx-room-weather").disabled = !canChangeWeather();
@@ -865,9 +860,7 @@ if (!loading) {
     $("vx-weather").onclick = openWeather;
     $("vx-room-weather").onclick = openWeather;
 
-    weatherDialog.querySelector(
-        "[data-weather-close]"
-    ).onclick = () => weatherDialog.close();
+    weatherDialog.querySelector("[data-weather-close]").onclick = () => weatherDialog.close();
 
     for (const button of weatherDialog.querySelectorAll("[data-weather]")) {
         button.onclick = () => {
@@ -880,7 +873,7 @@ if (!loading) {
 
             if (room) {
                 request("room:setWeather", {
-                    weather: mode
+                    weather: mode,
                 });
             } else {
                 selectedWeather = mode;
@@ -901,21 +894,18 @@ if (!loading) {
 
     function closeMapMenu() {
         mapMenu.hidden = true;
-        mapButton.setAttribute("aria-expanded","false");
+        mapButton.setAttribute("aria-expanded", "false");
     }
 
     function updateMapMenu() {
         const active = room?.map ?? selectedMap;
 
-        mapMenu.querySelectorAll("[data-map]").forEach(button => {
-            button.classList.toggle(
-                "active",
-                button.dataset.map === active
-            );
+        mapMenu.querySelectorAll("[data-map]").forEach((button) => {
+            button.classList.toggle("active", button.dataset.map === active);
         });
     }
 
-    mapButton.onclick = event => {
+    mapButton.onclick = (event) => {
         event.stopPropagation();
 
         if (room || busy || departing) return;
@@ -925,15 +915,14 @@ if (!loading) {
         if (opening) {
             updateMapMenu();
             mapMenu.hidden = false;
-            mapButton.setAttribute("aria-expanded","true");
-        }
-        else {
+            mapButton.setAttribute("aria-expanded", "true");
+        } else {
             closeMapMenu();
         }
     };
 
     // VX_MAP_SELECTION_NO_RELOAD_V1
-    mapMenu.onclick = event => {
+    mapMenu.onclick = (event) => {
         const option = event.target.closest("[data-map]");
 
         if (!option) return;
@@ -942,12 +931,7 @@ if (!loading) {
 
         closeMapMenu();
 
-        if (
-            room ||
-            busy ||
-            departing ||
-            !["chamonix","pacific-rush"].includes(nextMap)
-        ) {
+        if (room || busy || departing || !["chamonix", "pacific-rush"].includes(nextMap)) {
             return;
         }
 
@@ -958,33 +942,29 @@ if (!loading) {
         render();
     };
 
-    document.addEventListener("click", event => {
+    document.addEventListener("click", (event) => {
         if (!event.target.closest("#vx-map-control")) {
             closeMapMenu();
         }
     });
 
-    document.addEventListener("keydown", event => {
+    document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
             closeMapMenu();
         }
     });
 
-    function screen(mode){
-      $("vx-console").hidden=mode!=="multi";
-      panel.dataset.screen=mode;
-      $("vx-weather").hidden=mode!=="garage";
-      for(const id of ["vx-garage-tab","vx-multi-tab"]) $(id).hidden=false;if(typeof showroom!=="undefined")render();
+    function screen(mode) {
+        $("vx-console").hidden = mode !== "multi";
+        panel.dataset.screen = mode;
+        $("vx-weather").hidden = mode !== "garage";
+        for (const id of ["vx-garage-tab", "vx-multi-tab"]) $(id).hidden = false;
+        if (typeof showroom !== "undefined") render();
     }
-    $("vx-garage-tab").onclick=()=>screen("garage");
+    $("vx-garage-tab").onclick = () => screen("garage");
     // VX_SINGLE_REAL_LOADER_MULTIPLAYER_V4
     $("vx-multi-tab").onclick = () => {
-
-        if (
-            room ||
-            busy ||
-            departing
-        ) {
+        if (room || busy || departing) {
             screen("multi");
             return;
         }
@@ -992,52 +972,34 @@ if (!loading) {
         /*
          * Same world already active.
          */
-        if (
-            selectedMap ===
-            currentMap()
-        ) {
+        if (selectedMap === currentMap()) {
             screen("multi");
             return;
         }
 
         ++revealToken;
 
-        loading.classList.remove(
-            "vx-loading-fade"
-        );
+        loading.classList.remove("vx-loading-fade");
 
         loading.hidden = false;
 
-        loading.querySelector(
-            "h1"
-        ).textContent =
-            mapName(selectedMap);
+        loading.querySelector("h1").textContent = mapName(selectedMap);
 
-        loading.querySelector(
-            "[data-race-info]"
-        ).textContent =
-            "MULTIPLAYER";
+        loading.querySelector("[data-race-info]").textContent = "MULTIPLAYER";
 
-        loading.querySelector(
-            "[data-loading-text]"
-        ).textContent =
-            "Preparing multiplayer world...";
+        loading.querySelector("[data-loading-text]").textContent = "Preparing multiplayer world...";
 
         sessionStorage.setItem(
             "vx-gameplay-transition-v4",
             JSON.stringify({
-                mode:"multiplayer",
-                map:selectedMap
+                mode: "multiplayer",
+                map: selectedMap,
             })
         );
 
-        sessionStorage.setItem(
-            "vx-open-multiplayer-after-map-load",
-            "1"
-        );
+        sessionStorage.setItem("vx-open-multiplayer-after-map-load", "1");
 
-        const url =
-            mapUrl(selectedMap);
+        const url = mapUrl(selectedMap);
 
         /*
          * Loader is already visible.
@@ -1045,70 +1007,49 @@ if (!loading) {
          * Wait for a paint before changing document.
          */
         requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                location.replace(url.href);
+            });
+        });
+    };
+    let selected = null;
+    let worldReady = false,
+        departing = false;
+    window.addEventListener("vx:world-ready", () => {
+        worldReady = true;
+
+        const openMultiplayer =
+            sessionStorage.getItem("vx-open-multiplayer-after-map-load") === "1";
+
+        if (openMultiplayer) {
+            sessionStorage.removeItem("vx-open-multiplayer-after-map-load");
+
+            selectedMap = currentMap();
+
+            rememberSelectedMap(selectedMap);
 
             requestAnimationFrame(() => {
+                screen("multi");
 
-                location.replace(
-                    url.href
-                );
+                sessionStorage.removeItem("vx-gameplay-transition-v4");
 
+                document.documentElement.classList.remove("vx-internal-game-load");
+
+                hideLoading();
             });
-
-        });
-
-    };
-    let selected=null;
-    let worldReady=false, departing=false;
-    window.addEventListener(
-        "vx:world-ready",
-        () => {
-
-            worldReady = true;
-
-            const openMultiplayer =
-                sessionStorage.getItem(
-                    "vx-open-multiplayer-after-map-load"
-                ) === "1";
-
-            if (openMultiplayer) {
-
-                sessionStorage.removeItem(
-                    "vx-open-multiplayer-after-map-load"
-                );
-
-                selectedMap =
-                    currentMap();
-
-                rememberSelectedMap(
-                    selectedMap
-                );
-
-                requestAnimationFrame(() => {
-
-                    screen("multi");
-
-                    sessionStorage.removeItem(
-                        "vx-gameplay-transition-v4"
-                    );
-
-                    document.documentElement
-                        .classList.remove(
-                            "vx-internal-game-load"
-                        );
-
-                    hideLoading();
-
-                });
-
-            }
-
-            render();
-
         }
-    );
-    const showroom=installShowroom($("vx-showroom"), car=>{
-        if(room)request("room:car",{car},()=>{selected=car;});
-        else {selected=car;render();}
+
+        render();
+    });
+    const showroom = installShowroom($("vx-showroom"), (car) => {
+        if (room)
+            request("room:car", { car }, () => {
+                selected = car;
+            });
+        else {
+            selected = car;
+            render();
+        }
     });
     screen("garage");
     function message(text) {
@@ -1119,20 +1060,15 @@ if (!loading) {
         renderWeather();
 
         // VX_GLOBAL_MAP_SELECTOR_V1
-        const activeMap =
-            room?.map ?? selectedMap;
+        const activeMap = room?.map ?? selectedMap;
 
         updateMapMenu();
 
         $("vx-map-button").disabled = !!room || busy || departing;
 
-        const mapName =
-            activeMap === "pacific-rush"
-                ? "PACIFIC RUSH"
-                : "CHAMONIX ALPS";
+        const mapName = activeMap === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS";
 
-        const brandMap =
-            panel.querySelector(".vx-brand small");
+        const brandMap = panel.querySelector(".vx-brand small");
 
         if (brandMap) {
             brandMap.textContent = mapName;
@@ -1143,10 +1079,22 @@ if (!loading) {
         // VX_LOADING_MAP_TITLE_LOCK_V1
         // The match loader owns its map title.
         // Normal lobby renders must never rewrite it.
-        const me=room?.players.find(p=>p.id===socket.id);
-        const resultsOpen=document.getElementById("vx-final-results")?.hidden===false;const hideShowroomOnMobile=panel.dataset.screen==="multi"&&matchMedia("(any-pointer: coarse)").matches;showroom.setState({selected:me?.car??selected,locked:busy||!!me?.ready||!!room&&room.status!=="waiting",visible:!panel.hidden&&!resultsOpen&&!hideShowroomOnMobile});
+        const me = room?.players.find((p) => p.id === socket.id);
+        const resultsOpen = document.getElementById("vx-final-results")?.hidden === false;
+        const hideShowroomOnMobile =
+            panel.dataset.screen === "multi" && matchMedia("(any-pointer: coarse)").matches;
+        showroom.setState({
+            selected: me?.car ?? selected,
+            locked: busy || !!me?.ready || (!!room && room.status !== "waiting"),
+            visible: !panel.hidden && !resultsOpen && !hideShowroomOnMobile,
+        });
         $("vx-entry").hidden = !!room;
-        $("vx-free").disabled=!!room||!worldReady||!selected||departing; $("vx-free").textContent=departing?"PREPARING":!selected?"SELECT A CAR FIRST":"FREE RIDE";
+        $("vx-free").disabled = !!room || !worldReady || !selected || departing;
+        $("vx-free").textContent = departing
+            ? "PREPARING"
+            : !selected
+              ? "SELECT A CAR FIRST"
+              : "FREE RIDE";
         $("vx-room").hidden = !room;
 
         $("vx-create").disabled = busy || !socket.connected || !selected;
@@ -1155,17 +1103,20 @@ if (!loading) {
         $("vx-leave").disabled = busy || !socket.connected;
 
         if (!room) return;
-        $("vx-start").hidden=room.hostId!==socket.id;
-        $("vx-start").disabled=busy||!worldReady||room.status!=="waiting"||room.players.length<2||!room.players.every(p=>p.ready);
-        $("vx-ready").disabled ||= room.status!=="waiting";
+        $("vx-start").hidden = room.hostId !== socket.id;
+        $("vx-start").disabled =
+            busy ||
+            !worldReady ||
+            room.status !== "waiting" ||
+            room.players.length < 2 ||
+            !room.players.every((p) => p.ready);
+        $("vx-ready").disabled ||= room.status !== "waiting";
 
         $("vx-room-code").textContent = room.code;
-        $("vx-count").textContent =
-            `${room.players.length} / ${room.maxPlayers}`;
+        $("vx-count").textContent = `${room.players.length} / ${room.maxPlayers}`;
 
         $("vx-laps").value = String(room.laps);
-        $("vx-laps").disabled =
-            busy || room.hostId !== socket.id;
+        $("vx-laps").disabled = busy || room.hostId !== socket.id;
 
         const list = $("vx-players");
         list.replaceChildren();
@@ -1210,21 +1161,20 @@ if (!loading) {
             info.append(nameRow, car);
 
             const status = document.createElement("span");
-            status.className =
-                "vx-driver-status " +
-                (player.ready ? "ready" : "waiting");
+            status.className = "vx-driver-status " + (player.ready ? "ready" : "waiting");
 
-            status.textContent =
-                player.ready ? "READY" : "NOT READY";
+            status.textContent = player.ready ? "READY" : "NOT READY";
 
             row.append(info, status);
             list.appendChild(row);
         }
 
-        $("vx-ready").textContent =
-            !worldReady ? "LOADING TRACK..." : me?.ready ? "NOT READY" : "READY";
+        $("vx-ready").textContent = !worldReady
+            ? "LOADING TRACK..."
+            : me?.ready
+              ? "NOT READY"
+              : "READY";
     }
-
 
     $("vx-copy-room")?.addEventListener("click", async () => {
         if (!room?.code) return;
@@ -1255,10 +1205,16 @@ if (!loading) {
             if (error) {
                 message("Server response timed out.");
             } else if (!response?.ok) {
-                if (event === "room:join" && response?.error === "MAP_MISMATCH" && ["chamonix","pacific-rush"].includes(response.map)) {
+                if (
+                    event === "room:join" &&
+                    response?.error === "MAP_MISMATCH" &&
+                    ["chamonix", "pacific-rush"].includes(response.map)
+                ) {
                     sessionStorage.setItem("vx-pending-room-join", JSON.stringify(data));
-                    const url=new URL(location.href);
-                    if(response.map==="pacific-rush") url.searchParams.set("vxMap","pacific-rush"); else url.searchParams.delete("vxMap");
+                    const url = new URL(location.href);
+                    if (response.map === "pacific-rush")
+                        url.searchParams.set("vxMap", "pacific-rush");
+                    else url.searchParams.delete("vxMap");
 
                     location.replace(url);
                     return;
@@ -1286,7 +1242,7 @@ if (!loading) {
 
     window.addEventListener("vx:return-lobby", () => {
         panel.hidden = false;
-        screen(room?"multi":"garage");
+        screen(room ? "multi" : "garage");
         document.body.classList.remove("vx-free-active");
 
         window.dispatchEvent(new Event("vx:lobby-open"));
@@ -1298,347 +1254,199 @@ if (!loading) {
     });
     // VX_SINGLE_REAL_LOADER_FREE_RIDE_V4
 
-    function showGameplayLoading(
-        map,
-        car
-    ) {
-
+    function showGameplayLoading(map, car) {
         ++revealToken;
 
-        loading.classList.remove(
-            "vx-loading-fade"
-        );
+        loading.classList.remove("vx-loading-fade");
 
         loading.hidden = false;
 
-        loading.querySelector(
-            "h1"
-        ).textContent =
-            mapName(map);
+        loading.querySelector("h1").textContent = mapName(map);
 
-        loading.querySelector(
-            "[data-race-info]"
-        ).textContent =
-            "FREE RIDE / " +
-            showroom.name(car);
+        loading.querySelector("[data-race-info]").textContent = "FREE RIDE / " + showroom.name(car);
 
-        loading.querySelector(
-            "[data-loading-text]"
-        ).textContent =
-            "Preparing your vehicle...";
-
+        loading.querySelector("[data-loading-text]").textContent = "Preparing your vehicle...";
     }
 
-
     function enterFreeRide(car) {
-
-        if (
-            !car ||
-            departing
-        ) {
+        if (!car || departing) {
             return;
         }
 
         departing = true;
 
-        showGameplayLoading(
-            currentMap(),
-            car
-        );
+        showGameplayLoading(currentMap(), car);
 
         render();
 
         window.dispatchEvent(
-            new CustomEvent(
-                "vx:free-drive",
-                {
-                    detail:{
-                        car,
-                        weather:
-                            selectedWeather,
+            new CustomEvent("vx:free-drive", {
+                detail: {
+                    car,
+                    weather: selectedWeather,
 
-                        done(ok) {
+                    done(ok) {
+                        departing = false;
 
-                            departing =
-                                false;
+                        sessionStorage.removeItem("vx-gameplay-transition-v4");
 
-                            sessionStorage
-                                .removeItem(
-                                    "vx-gameplay-transition-v4"
-                                );
+                        sessionStorage.removeItem("vx-free-after-map-load-v4");
 
-                            sessionStorage
-                                .removeItem(
-                                    "vx-free-after-map-load-v4"
-                                );
+                        document.documentElement.classList.remove("vx-internal-game-load");
 
-                            document
-                                .documentElement
-                                .classList
-                                .remove(
-                                    "vx-internal-game-load"
-                                );
+                        if (ok) {
+                            panel.hidden = true;
 
-                            if (ok) {
-
-                                panel.hidden =
-                                    true;
-
-                                document.body
-                                    .classList
-                                    .add(
-                                        "vx-free-active"
-                                    );
-
-                            }
-                            else {
-
-                                message(
-                                    "Unable to start vehicle. Please retry."
-                                );
-
-                            }
-
-                            render();
-
-                            requestAnimationFrame(
-                                () =>
-                                    requestAnimationFrame(
-                                        () =>
-                                            revealWorld()
-                                    )
-                            );
-
+                            document.body.classList.add("vx-free-active");
+                        } else {
+                            message("Unable to start vehicle. Please retry.");
                         }
-                    }
-                }
-            )
-        );
 
+                        render();
+
+                        requestAnimationFrame(() => requestAnimationFrame(() => revealWorld()));
+                    },
+                },
+            })
+        );
     }
 
+    $("vx-free").onclick = () => {
+        if (room) {
+            message("Leave the room before entering free roam.");
 
-    $("vx-free").onclick =
-        () => {
+            return;
+        }
 
-            if (room) {
+        if (!selected || departing) {
+            return;
+        }
 
-                message(
-                    "Leave the room before entering free roam."
-                );
+        /*
+         * The REAL match loader becomes visible first.
+         */
+        showGameplayLoading(selectedMap, selected);
 
-                return;
+        /*
+         * Same world:
+         * no navigation required.
+         */
+        if (selectedMap === currentMap()) {
+            enterFreeRide(selected);
 
-            }
+            return;
+        }
 
-            if (
-                !selected ||
-                departing
-            ) {
-                return;
-            }
+        /*
+         * Different map.
+         *
+         * Save only the gameplay continuation state.
+         * There is NO second/fake loading screen.
+         */
+        sessionStorage.setItem(
+            "vx-gameplay-transition-v4",
+            JSON.stringify({
+                mode: "free",
+                map: selectedMap,
+                car: selected,
+                carName: showroom.name(selected),
+                weather: selectedWeather,
+            })
+        );
 
-            /*
-             * The REAL match loader becomes visible first.
-             */
-            showGameplayLoading(
-                selectedMap,
-                selected
-            );
+        sessionStorage.setItem(
+            "vx-free-after-map-load-v4",
+            JSON.stringify({
+                map: selectedMap,
+                car: selected,
+                weather: selectedWeather,
+            })
+        );
 
-            /*
-             * Same world:
-             * no navigation required.
-             */
-            if (
-                selectedMap ===
-                currentMap()
-            ) {
+        const url = mapUrl(selectedMap);
 
-                enterFreeRide(
-                    selected
-                );
-
-                return;
-
-            }
-
-            /*
-             * Different map.
-             *
-             * Save only the gameplay continuation state.
-             * There is NO second/fake loading screen.
-             */
-            sessionStorage.setItem(
-                "vx-gameplay-transition-v4",
-                JSON.stringify({
-                    mode:"free",
-                    map:selectedMap,
-                    car:selected,
-                    carName:
-                        showroom.name(
-                            selected
-                        ),
-                    weather:
-                        selectedWeather
-                })
-            );
-
-            sessionStorage.setItem(
-                "vx-free-after-map-load-v4",
-                JSON.stringify({
-                    map:selectedMap,
-                    car:selected,
-                    weather:
-                        selectedWeather
-                })
-            );
-
-            const url =
-                mapUrl(selectedMap);
-
-            /*
-             * Ensure browser paints the real loader
-             * before navigation starts.
-             */
+        /*
+         * Ensure browser paints the real loader
+         * before navigation starts.
+         */
+        requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-
-                requestAnimationFrame(() => {
-
-                    location.replace(
-                        url.href
-                    );
-
-                });
-
+                location.replace(url.href);
             });
-
-        };
-
+        });
+    };
 
     // ========================================================
     // CONTINUE FREE RIDE AFTER DESTINATION WORLD IS READY
     // ========================================================
 
     (() => {
-
-        const raw =
-            sessionStorage.getItem(
-                "vx-free-after-map-load-v4"
-            );
+        const raw = sessionStorage.getItem("vx-free-after-map-load-v4");
 
         if (!raw) return;
 
         let pending;
 
         try {
+            pending = JSON.parse(raw);
+        } catch {
+            sessionStorage.removeItem("vx-free-after-map-load-v4");
 
-            pending =
-                JSON.parse(raw);
-
-        }
-        catch {
-
-            sessionStorage.removeItem(
-                "vx-free-after-map-load-v4"
-            );
-
-            sessionStorage.removeItem(
-                "vx-gameplay-transition-v4"
-            );
+            sessionStorage.removeItem("vx-gameplay-transition-v4");
 
             return;
-
         }
 
-        if (
-            !pending ||
-            pending.map !==
-                currentMap()
-        ) {
+        if (!pending || pending.map !== currentMap()) {
             return;
         }
 
-        if (
-            [
-                "day",
-                "night",
-                "evening",
-                "snow",
-                "rain"
-            ].includes(
-                pending.weather
-            )
-        ) {
-            selectedWeather =
-                pending.weather;
+        if (["day", "night", "evening", "snow", "rain"].includes(pending.weather)) {
+            selectedWeather = pending.weather;
         }
 
-        const continueFreeRide =
-            () => {
+        const continueFreeRide = () => {
+            if (!worldReady) {
+                requestAnimationFrame(continueFreeRide);
 
-                if (!worldReady) {
+                return;
+            }
 
-                    requestAnimationFrame(
-                        continueFreeRide
-                    );
+            const car = pending.car || selected;
 
-                    return;
+            if (!car) {
+                requestAnimationFrame(continueFreeRide);
 
-                }
+                return;
+            }
 
-                const car =
-                    pending.car ||
-                    selected;
+            selected = car;
 
-                if (!car) {
+            selectedMap = currentMap();
 
-                    requestAnimationFrame(
-                        continueFreeRide
-                    );
+            rememberSelectedMap(selectedMap);
 
-                    return;
+            sessionStorage.removeItem("vx-free-after-map-load-v4");
 
-                }
+            showGameplayLoading(selectedMap, car);
 
-                selected =
-                    car;
+            enterFreeRide(car);
+        };
 
-                selectedMap =
-                    currentMap();
-
-                rememberSelectedMap(
-                    selectedMap
-                );
-
-                sessionStorage.removeItem(
-                    "vx-free-after-map-load-v4"
-                );
-
-                showGameplayLoading(
-                    selectedMap,
-                    car
-                );
-
-                enterFreeRide(
-                    car
-                );
-
-            };
-
-        requestAnimationFrame(
-            continueFreeRide
-        );
-
+        requestAnimationFrame(continueFreeRide);
     })();
     socket.on("connect", () => {
         $("vx-connection").textContent = "Server connected";
         $("vx-connection").style.color = "#66e6a5";
         message("");
-        const pendingRaw=sessionStorage.getItem("vx-pending-room-join");
-        if(pendingRaw){
+        const pendingRaw = sessionStorage.getItem("vx-pending-room-join");
+        if (pendingRaw) {
             sessionStorage.removeItem("vx-pending-room-join");
-            try{const pending=JSON.parse(pendingRaw);pending.map=currentMap();request("room:join",pending);}catch{}
+            try {
+                const pending = JSON.parse(pendingRaw);
+                pending.map = currentMap();
+                request("room:join", pending);
+            } catch {}
         }
         render();
     });
@@ -1657,8 +1465,8 @@ if (!loading) {
         render();
     });
 
-    socket.on("room:update", data => {
-        if (!data.players.some(p => p.id === socket.id)) return;
+    socket.on("room:update", (data) => {
+        if (!data.players.some((p) => p.id === socket.id)) return;
         room = data;
         render();
     });
@@ -1669,7 +1477,7 @@ if (!loading) {
             car: selected,
             laps: 3,
             weather: selectedWeather,
-            map: selectedMap
+            map: selectedMap,
         });
     };
 
@@ -1678,27 +1486,63 @@ if (!loading) {
             callSign: $("vx-callsign").value.trim(),
             car: selected,
             code: $("vx-code").value.trim().toUpperCase(),
-            map: selectedMap
+            map: selectedMap,
         });
     };
 
     $("vx-ready").onclick = () => {
-        const me = room?.players.find(p => p.id === socket.id);
+        const me = room?.players.find((p) => p.id === socket.id);
         if (me) request("room:ready", { ready: !me.ready });
     };
 
     $("vx-laps").onchange = () => {
         request("room:setLaps", {
-            laps: Number($("vx-laps").value)
+            laps: Number($("vx-laps").value),
         });
     };
 
-    $("vx-start").onclick=()=>request("race:start",undefined);
-    socket.on("race:prepare",d=>{loadingId=d.id;++revealToken;loading.hidden=false;loading.querySelector("[data-race-info]").textContent=d.laps+" LAPS / "+d.players.length+" DRIVERS";panel.hidden=true;render();});
-    socket.on("race:go",d=>{if(loadingId!==d.id)return;loading.querySelector("[data-loading-text]").textContent="Grid ready";requestAnimationFrame(()=>requestAnimationFrame(()=>{if(loadingId===d.id)revealWorld();}));});
-    socket.on("race:abort",reason=>{hideLoading();panel.hidden=false;message(reason);render();});
-    socket.on("race:results",d=>{if(d.complete){hideLoading();message("Race completed. Ready up for a rematch.");if(document.getElementById("vx-final-results")?.hidden!==false){panel.hidden=false;render();}}});
-    socket.on("disconnect",()=>{if(loadingId){hideLoading();panel.hidden=false;render();}});
+    $("vx-start").onclick = () => request("race:start", undefined);
+    socket.on("race:prepare", (d) => {
+        loadingId = d.id;
+        ++revealToken;
+        loading.hidden = false;
+        loading.querySelector("[data-race-info]").textContent =
+            d.laps + " LAPS / " + d.players.length + " DRIVERS";
+        panel.hidden = true;
+        render();
+    });
+    socket.on("race:go", (d) => {
+        if (loadingId !== d.id) return;
+        loading.querySelector("[data-loading-text]").textContent = "Grid ready";
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+                if (loadingId === d.id) revealWorld();
+            })
+        );
+    });
+    socket.on("race:abort", (reason) => {
+        hideLoading();
+        panel.hidden = false;
+        message(reason);
+        render();
+    });
+    socket.on("race:results", (d) => {
+        if (d.complete) {
+            hideLoading();
+            message("Race completed. Ready up for a rematch.");
+            if (document.getElementById("vx-final-results")?.hidden !== false) {
+                panel.hidden = false;
+                render();
+            }
+        }
+    });
+    socket.on("disconnect", () => {
+        if (loadingId) {
+            hideLoading();
+            panel.hidden = false;
+            render();
+        }
+    });
     $("vx-leave").onclick = () => {
         request("room:leave", undefined, () => {
             room = null;
@@ -1714,9 +1558,7 @@ if (!loading) {
 
         fullscreenButton.classList.toggle("is-fullscreen", active);
 
-        fullscreenButton.title = active
-            ? "Exit fullscreen"
-            : "Enter fullscreen";
+        fullscreenButton.title = active ? "Exit fullscreen" : "Enter fullscreen";
 
         fullscreenButton.setAttribute(
             "aria-label",
@@ -1730,43 +1572,31 @@ if (!loading) {
         try {
             await document.documentElement.requestFullscreen();
             return true;
-        }
-        catch (error) {
-            console.warn(
-                "[VelocityX] Browser blocked automatic fullscreen:",
-                error
-            );
+        } catch (error) {
+            console.warn("[VelocityX] Browser blocked automatic fullscreen:", error);
 
             return false;
         }
     }
 
-    fullscreenButton.addEventListener("click", async event => {
+    fullscreenButton.addEventListener("click", async (event) => {
         event.preventDefault();
         event.stopPropagation();
 
         try {
             if (document.fullscreenElement) {
                 await document.exitFullscreen();
-            }
-            else {
+            } else {
                 await enterFullscreen();
             }
-        }
-        catch (error) {
-            console.warn(
-                "[VelocityX] Fullscreen toggle failed:",
-                error
-            );
+        } catch (error) {
+            console.warn("[VelocityX] Fullscreen toggle failed:", error);
         }
 
         updateFullscreenButton();
     });
 
-    document.addEventListener(
-        "fullscreenchange",
-        updateFullscreenButton
-    );
+    document.addEventListener("fullscreenchange", updateFullscreenButton);
 
     updateFullscreenButton();
 
@@ -1778,17 +1608,10 @@ if (!loading) {
             await enterFullscreen();
         }
 
-        document.removeEventListener(
-            "pointerdown",
-            autoFullscreen
-        );
+        document.removeEventListener("pointerdown", autoFullscreen);
     };
 
-    document.addEventListener(
-        "pointerdown",
-        autoFullscreen,
-        { once: true }
-    );
-    installLobbyAudio(panel,socket);
+    document.addEventListener("pointerdown", autoFullscreen, { once: true });
+    installLobbyAudio(panel, socket);
     socket.connect();
 }

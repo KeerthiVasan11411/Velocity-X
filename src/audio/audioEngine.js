@@ -24,65 +24,90 @@ const FILES = {
     hardBrake: "tyres/hard-braking.mp3",
     handbrake: "tyres/handbrake.mp3",
 
-    impact: "collisions/minor-impact.mp3"
+    impact: "collisions/minor-impact.mp3",
 };
 
 const PROFILES = {
     "executive-sedan": {
         sample: "petrol",
-        idle: 750, max: 6500, top: 240,
-        pitch: 0.92, gain: 0.75
+        idle: 750,
+        max: 6500,
+        top: 240,
+        pitch: 0.92,
+        gain: 0.75,
     },
     "sport-sedan": {
         sample: "sports",
-        idle: 850, max: 7400, top: 260,
-        pitch: 1.08, gain: 0.88
+        idle: 850,
+        max: 7400,
+        top: 260,
+        pitch: 1.08,
+        gain: 0.88,
     },
     "luxury-limousine": {
         sample: "v8",
-        idle: 650, max: 5500, top: 220,
-        pitch: 0.78, gain: 0.62
+        idle: 650,
+        max: 5500,
+        top: 220,
+        pitch: 0.78,
+        gain: 0.62,
     },
     "boxy-off-roader": {
         sample: "petrol",
-        idle: 650, max: 4500, top: 180,
-        pitch: 0.72, gain: 0.85
+        idle: 650,
+        max: 4500,
+        top: 180,
+        pitch: 0.72,
+        gain: 0.85,
     },
     "muscle-coupe": {
         sample: "v8",
-        idle: 700, max: 6200, top: 280,
-        pitch: 0.90, gain: 1.0
+        idle: 700,
+        max: 6200,
+        top: 280,
+        pitch: 0.9,
+        gain: 1.0,
     },
     "retro-city-car": {
         sample: "petrol",
-        idle: 900, max: 5200, top: 150,
-        pitch: 1.16, gain: 0.62
+        idle: 900,
+        max: 5200,
+        top: 150,
+        pitch: 1.16,
+        gain: 0.62,
     },
     "electric-fastback": {
         sample: "electric",
-        idle: 0, max: 12000, top: 250,
-        pitch: 0.90, gain: 0.65,
-        electric: true
+        idle: 0,
+        max: 12000,
+        top: 250,
+        pitch: 0.9,
+        gain: 0.65,
+        electric: true,
     },
     "mid-engine-supercar": {
         sample: "sports",
-        idle: 1000, max: 9000, top: 320,
-        pitch: 1.24, gain: 1.0
+        idle: 1000,
+        max: 9000,
+        top: 320,
+        pitch: 1.24,
+        gain: 1.0,
     },
     "rear-engine-sports-coupe": {
         sample: "sports",
-        idle: 850, max: 8000, top: 300,
-        pitch: 1.12, gain: 0.95
-    }
+        idle: 850,
+        max: 8000,
+        top: 300,
+        pitch: 1.12,
+        gain: 0.95,
+    },
 };
 
-const clamp = (x, a = 0, b = 1) =>
-    Math.max(a, Math.min(b, x));
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 const mix = (a, b, t) => a + (b - a) * t;
 
 export function createAudioEngine() {
-
     let ctx, master, engines, effects;
     let ready = false;
     let loading = false;
@@ -102,13 +127,13 @@ export function createAudioEngine() {
         Object.entries(FILES).map(([key, path]) => [
             key,
             fetch(BASE + path)
-                .then(response => {
+                .then((response) => {
                     if (!response.ok) {
                         throw new Error("Missing audio: " + path);
                     }
                     return response.arrayBuffer();
                 })
-                .catch(() => null)
+                .catch(() => null),
         ])
     );
 
@@ -133,13 +158,11 @@ export function createAudioEngine() {
     const volumes = {
         master: 0.65,
         engine: 0.8,
-        effects: 0.65
+        effects: 0.65,
     };
 
     try {
-        const saved = JSON.parse(
-            localStorage.getItem("vx-audio") || "{}"
-        );
+        const saved = JSON.parse(localStorage.getItem("vx-audio") || "{}");
 
         for (const key in volumes) {
             if (Number.isFinite(saved[key])) {
@@ -157,11 +180,7 @@ export function createAudioEngine() {
     function smooth(param, value, time = 0.025) {
         if (!Number.isFinite(value)) return;
 
-        param.setTargetAtTime(
-            value,
-            ctx.currentTime,
-            time
-        );
+        param.setTargetAtTime(value, ctx.currentTime, time);
     }
 
     function lowpass(frequency = 16000) {
@@ -182,32 +201,26 @@ export function createAudioEngine() {
 
             // Limit concurrent decoding.
             for (let i = 0; i < entries.length; i += 3) {
-
                 await Promise.all(
-                    entries.slice(i, i + 3).map(
-                        async ([key, path]) => {
-                            if (buffers.has(key)) return;
-                            let data = rawBuffers.get(key);
-                            if (data) {
-                                data = data.slice(0);
-                            } else {
-                                const response = await fetch(BASE + path);
+                    entries.slice(i, i + 3).map(async ([key, path]) => {
+                        if (buffers.has(key)) return;
+                        let data = rawBuffers.get(key);
+                        if (data) {
+                            data = data.slice(0);
+                        } else {
+                            const response = await fetch(BASE + path);
 
-                                if (!response.ok) {
-                                    throw new Error(
-                                        "Audio asset missing: " + path
-                                    );
-                                }
-
-                                data = await response.arrayBuffer();
+                            if (!response.ok) {
+                                throw new Error("Audio asset missing: " + path);
                             }
 
-                            const buffer =
-                                await ctx.decodeAudioData(data);
-
-                            buffers.set(key, buffer);
+                            data = await response.arrayBuffer();
                         }
-                    )
+
+                        const buffer = await ctx.decodeAudioData(data);
+
+                        buffers.set(key, buffer);
+                    })
                 );
             }
             ready = true;
@@ -218,10 +231,9 @@ export function createAudioEngine() {
     }
 
     function init() {
-
         if (ctx) {
             if (!ready && !loading) {
-                loadAssets().catch(error => {
+                loadAssets().catch((error) => {
                     console.error("VelocityX Audio V3 loading failed", error);
                 });
             }
@@ -229,9 +241,7 @@ export function createAudioEngine() {
         }
 
         try {
-            const AC =
-                window.AudioContext ||
-                window.webkitAudioContext;
+            const AC = window.AudioContext || window.webkitAudioContext;
 
             if (!AC) {
                 failed = true;
@@ -244,8 +254,7 @@ export function createAudioEngine() {
             engines = gain(volumes.engine);
             effects = gain(volumes.effects);
 
-            const limiter =
-                ctx.createDynamicsCompressor();
+            const limiter = ctx.createDynamicsCompressor();
 
             limiter.threshold.value = -10;
             limiter.knee.value = 12;
@@ -259,14 +268,9 @@ export function createAudioEngine() {
             master.connect(limiter);
             limiter.connect(ctx.destination);
 
-            loadAssets()
-                .catch(error => {
-                    console.error(
-                        "VelocityX Audio V3 loading failed",
-                        error
-                    );
-                });
-
+            loadAssets().catch((error) => {
+                console.error("VelocityX Audio V3 loading failed", error);
+            });
         } catch (error) {
             failed = true;
             console.error("Audio initialization failed", error);
@@ -281,9 +285,7 @@ export function createAudioEngine() {
         }
     }
 
-    window.addEventListener(
-        "pointerdown", unlock, { passive: true }
-    );
+    window.addEventListener("pointerdown", unlock, { passive: true });
 
     window.addEventListener("keydown", unlock);
 
@@ -292,14 +294,10 @@ export function createAudioEngine() {
     document.addEventListener("visibilitychange", () => {
         if (!ctx || failed) return;
 
-        smooth(
-            master.gain,
-            document.hidden ? 0 : volumes.master
-        );
+        smooth(master.gain, document.hidden ? 0 : volumes.master);
     });
 
     function makeLoop(key, destination) {
-
         const buffer = buffers.get(key);
 
         if (!buffer) return null;
@@ -313,32 +311,20 @@ export function createAudioEngine() {
         source.connect(volume);
         volume.connect(destination);
 
-        source.start(
-            0,
-            Math.random() * buffer.duration
-        );
+        source.start(0, Math.random() * buffer.duration);
 
         return { source, volume };
     }
 
     function setLoop(layer, level, rate = 1) {
-
         if (!layer) return;
 
-        smooth(
-            layer.volume.gain,
-            clamp(level, 0, 1.5)
-        );
+        smooth(layer.volume.gain, clamp(level, 0, 1.5));
 
-        smooth(
-            layer.source.playbackRate,
-            clamp(rate, 0.4, 2.5),
-            0.025
-        );
+        smooth(layer.source.playbackRate, clamp(rate, 0.4, 2.5), 0.025);
     }
 
     function stopLoop(layer) {
-
         if (!layer) return;
 
         try {
@@ -349,15 +335,7 @@ export function createAudioEngine() {
         layer.volume.disconnect();
     }
 
-    function play(
-        key,
-        level = 0.5,
-        rate = 1,
-        offset = 0,
-        duration = null,
-        destination = effects
-    ) {
-
+    function play(key, level = 0.5, rate = 1, offset = 0, duration = null, destination = effects) {
         if (!ctx || ctx.state !== "running" || document.hidden) return;
 
         if (oneShots.size >= 16) {
@@ -365,7 +343,9 @@ export function createAudioEngine() {
 
             if (oldest) {
                 oneShots.delete(oldest);
-                try { oldest.stop(); } catch {}
+                try {
+                    oldest.stop();
+                } catch {}
             }
         }
 
@@ -377,11 +357,7 @@ export function createAudioEngine() {
             offset = sampleOnsets.get(key) || 0;
         }
 
-        offset = clamp(
-            offset,
-            0,
-            Math.max(0, buffer.duration - 0.05)
-        );
+        offset = clamp(offset, 0, Math.max(0, buffer.duration - 0.05));
 
         const source = ctx.createBufferSource();
         const volume = gain(0);
@@ -394,25 +370,15 @@ export function createAudioEngine() {
 
         const now = ctx.currentTime;
 
-        const length = Math.min(
-            duration ?? buffer.duration,
-            buffer.duration - offset
-        );
+        const length = Math.min(duration ?? buffer.duration, buffer.duration - offset);
 
         const end = now + length / rate;
 
         volume.gain.setValueAtTime(0, now);
 
-        volume.gain.linearRampToValueAtTime(
-            level,
-            now + Math.min(0.004, length / rate / 4)
-        );
+        volume.gain.linearRampToValueAtTime(level, now + Math.min(0.004, length / rate / 4));
 
-        volume.gain.setTargetAtTime(
-            0,
-            Math.max(now + 0.025, end - 0.12),
-            0.035
-        );
+        volume.gain.setTargetAtTime(0, Math.max(now + 0.025, end - 0.12), 0.035);
 
         oneShots.add(source);
 
@@ -436,10 +402,7 @@ export function createAudioEngine() {
     }
 
     function makeVoice(id, remote = false) {
-
-        const profile =
-            PROFILES[id] ||
-            PROFILES["executive-sedan"];
+        const profile = PROFILES[id] || PROFILES["executive-sedan"];
 
         const filter = lowpass();
         const output = gain(0);
@@ -457,26 +420,21 @@ export function createAudioEngine() {
             output,
             pan,
 
-            idle: profile.electric
-                ? null
-                : makeLoop("idle", filter),
+            idle: profile.electric ? null : makeLoop("idle", filter),
 
             drive: makeLoop(profile.sample, filter),
 
-            high: profile.electric || remote
-                ? null
-                : makeLoop("rev", filter),
+            high: profile.electric || remote ? null : makeLoop("rev", filter),
 
             rpm: profile.idle,
             gear: 1,
             shiftTimer: 0,
             running: false,
-            initialized: false
+            initialized: false,
         };
     }
 
     function disposeVoice(voice) {
-
         if (!voice) return;
 
         stopLoop(voice.idle);
@@ -488,14 +446,7 @@ export function createAudioEngine() {
         voice.pan.disconnect();
     }
 
-    function driveVoice(
-        voice,
-        state,
-        dt,
-        attenuation = 1,
-        stereo = 0
-    ) {
-
+    function driveVoice(voice, state, dt, attenuation = 1, stereo = 0) {
         const p = voice.profile;
         const speed = Math.max(0, Number(state.speed) || 0);
         const load = state.throttle ? 1 : 0;
@@ -503,34 +454,19 @@ export function createAudioEngine() {
 
         const ratio = clamp(speed / p.top);
 
-        const gear = p.electric
-            ? 1
-            : Math.min(
-                6,
-                Math.floor(ratio * 6) + 1
-            );
+        const gear = p.electric ? 1 : Math.min(6, Math.floor(ratio * 6) + 1);
 
-        const gearFraction = p.electric
-            ? ratio
-            : clamp(ratio * 6 - (gear - 1));
+        const gearFraction = p.electric ? ratio : clamp(ratio * 6 - (gear - 1));
 
         let targetRPM;
 
         if (p.electric) {
-            targetRPM = p.max * clamp(
-                ratio + load * 0.08
-            );
+            targetRPM = p.max * clamp(ratio + load * 0.08);
         } else {
-            targetRPM = p.idle +
-                (p.max - p.idle) *
-                clamp(
-                    gearFraction * 0.78 +
-                    load * 0.20
-                );
+            targetRPM = p.idle + (p.max - p.idle) * clamp(gearFraction * 0.78 + load * 0.2);
 
             if (speed < 3) {
-                targetRPM = p.idle +
-                    load * (p.max - p.idle) * 0.35;
+                targetRPM = p.idle + load * (p.max - p.idle) * 0.35;
             }
         }
 
@@ -538,43 +474,23 @@ export function createAudioEngine() {
             targetRPM = 0;
         }
 
-        if (
-            voice.initialized &&
-            running !== voice.running &&
-            !voice.remote
-        ) {
+        if (voice.initialized && running !== voice.running && !voice.remote) {
             if (!p.electric) {
                 if (running) {
                     play("ignition", 0.8, p.pitch, 0, 3);
                 } else {
                     const b = buffers.get("shutdown");
 
-                    play(
-                        "shutdown",
-                        0.55,
-                        p.pitch,
-                        Math.max(0, b.duration - 2.5),
-                        2.5
-                    );
+                    play("shutdown", 0.55, p.pitch, Math.max(0, b.duration - 2.5), 2.5);
                 }
             }
         }
 
-        if (
-            !voice.initialized &&
-            running &&
-            !voice.remote &&
-            !p.electric
-        ) {
+        if (!voice.initialized && running && !voice.remote && !p.electric) {
             play("ignition", 0.8, p.pitch, 0, 3);
         }
 
-        if (
-            gear !== voice.gear &&
-            voice.running &&
-            running &&
-            !p.electric
-        ) {
+        if (gear !== voice.gear && voice.running && running && !p.electric) {
             voice.shiftTimer = 0.18;
 
             if (!voice.remote && speed > 10) {
@@ -586,91 +502,47 @@ export function createAudioEngine() {
         voice.running = running;
         voice.initialized = true;
 
-        voice.shiftTimer = Math.max(
-            0,
-            voice.shiftTimer - dt
-        );
+        voice.shiftTimer = Math.max(0, voice.shiftTimer - dt);
 
-        voice.rpm += (targetRPM - voice.rpm) *
-            (1 - Math.exp(-dt * 14));
+        voice.rpm += (targetRPM - voice.rpm) * (1 - Math.exp(-dt * 14));
 
-        const rpmRatio = clamp(
-            (voice.rpm - p.idle) /
-            Math.max(1, p.max - p.idle)
-        );
+        const rpmRatio = clamp((voice.rpm - p.idle) / Math.max(1, p.max - p.idle));
 
         const interior = !!state.interior;
 
-        const pitch =
-            p.pitch * mix(0.72, 1.85, rpmRatio);
+        const pitch = p.pitch * mix(0.72, 1.85, rpmRatio);
 
-        const shiftGain =
-            voice.shiftTimer > 0 ? 0.55 : 1;
+        const shiftGain = voice.shiftTimer > 0 ? 0.55 : 1;
 
-        const engineGain = running
-            ? attenuation * p.gain * shiftGain
-            : 0;
+        const engineGain = running ? attenuation * p.gain * shiftGain : 0;
 
         if (p.electric) {
-
-            setLoop(
-                voice.drive,
-                clamp(ratio * 0.7 + load * 0.25),
-                mix(0.55, 2.1, rpmRatio)
-            );
-
+            setLoop(voice.drive, clamp(ratio * 0.7 + load * 0.25), mix(0.55, 2.1, rpmRatio));
         } else {
+            const idleBlend = clamp(1 - rpmRatio * 3.5);
 
-            const idleBlend = clamp(
-                1 - rpmRatio * 3.5
-            );
+            const highBlend = voice.high ? clamp((rpmRatio - 0.55) / 0.45) : 0;
 
-            const highBlend = voice.high
-                ? clamp((rpmRatio - 0.55) / 0.45)
-                : 0;
+            const driveBlend = (1 - idleBlend) * (1 - highBlend * 0.6);
 
-            const driveBlend =
-                (1 - idleBlend) * (1 - highBlend * 0.6);
+            setLoop(voice.idle, idleBlend * 0.65, p.pitch * mix(0.9, 1.35, rpmRatio));
 
-            setLoop(
-                voice.idle,
-                idleBlend * 0.65,
-                p.pitch * mix(0.9, 1.35, rpmRatio)
-            );
+            setLoop(voice.drive, driveBlend * mix(0.5, 0.95, load), pitch);
 
-            setLoop(
-                voice.drive,
-                driveBlend * mix(0.5, 0.95, load),
-                pitch
-            );
-
-            setLoop(
-                voice.high,
-                highBlend * 0.45,
-                p.pitch * mix(0.9, 1.45, rpmRatio)
-            );
+            setLoop(voice.high, highBlend * 0.45, p.pitch * mix(0.9, 1.45, rpmRatio));
         }
 
-        smooth(
-            voice.output.gain,
-            engineGain * (interior ? 0.72 : 1)
-        );
+        smooth(voice.output.gain, engineGain * (interior ? 0.72 : 1));
 
         smooth(
             voice.filter.frequency,
-            interior
-                ? mix(1000, 3600, rpmRatio)
-                : mix(3500, 12000, rpmRatio)
+            interior ? mix(1000, 3600, rpmRatio) : mix(3500, 12000, rpmRatio)
         );
 
-        smooth(
-            voice.pan.pan,
-            clamp(stereo, -1, 1)
-        );
+        smooth(voice.pan.pan, clamp(stereo, -1, 1));
     }
 
     function initializeLayers() {
-
         if (road) return;
 
         road = makeLoop("asphalt", effects);
@@ -681,7 +553,6 @@ export function createAudioEngine() {
     }
 
     function silence() {
-
         disposeVoice(local);
         local = null;
 
@@ -691,9 +562,7 @@ export function createAudioEngine() {
 
         peers.clear();
 
-        for (const layer of [
-            road, gravel, wind, skid, burnout
-        ]) {
+        for (const layer of [road, gravel, wind, skid, burnout]) {
             setLoop(layer, 0);
         }
 
@@ -702,20 +571,8 @@ export function createAudioEngine() {
         previousBrake = 0;
     }
 
-    function update(
-        dt,
-        state,
-        remoteStates = [],
-        listener,
-        paused = false
-    ) {
-
-        if (
-            !ctx ||
-            !ready ||
-            failed ||
-            ctx.state !== "running"
-        ) return;
+    function update(dt, state, remoteStates = [], listener, paused = false) {
+        if (!ctx || !ready || failed || ctx.state !== "running") return;
 
         dt = clamp(dt, 0.001, 0.15);
 
@@ -742,9 +599,7 @@ export function createAudioEngine() {
 
         driveVoice(local, state, dt);
 
-        const speed = Math.max(
-            0, Number(state.speed) || 0
-        );
+        const speed = Math.max(0, Number(state.speed) || 0);
 
         const brake = clamp(state.brake || 0);
         const slip = clamp(state.slip || 0);
@@ -759,94 +614,39 @@ export function createAudioEngine() {
 
         const moving = clamp(speed / 160);
 
-        setLoop(
-            road,
-            grounded && !offroad
-                ? moving * 0.25 * cabin
-                : 0,
-            mix(0.65, 1.55, moving)
-        );
+        setLoop(road, grounded && !offroad ? moving * 0.25 * cabin : 0, mix(0.65, 1.55, moving));
 
-        setLoop(
-            gravel,
-            grounded && offroad
-                ? moving * 0.42 * cabin
-                : 0,
-            mix(0.7, 1.4, moving)
-        );
+        setLoop(gravel, grounded && offroad ? moving * 0.42 * cabin : 0, mix(0.7, 1.4, moving));
 
-        setLoop(
-            wind,
-            Math.pow(clamp(speed / 240), 1.8) *
-                0.45 * cabin,
-            mix(0.75, 1.4, moving)
-        );
+        setLoop(wind, Math.pow(clamp(speed / 240), 1.8) * 0.45 * cabin, mix(0.75, 1.4, moving));
 
         setLoop(
             skid,
             grounded
-                ? Math.max(
-                    slip * 0.55,
-                    brake > 0.1 ? brake * 0.20 : 0
-                ) * clamp(speed / 25) * cabin
+                ? Math.max(slip * 0.55, brake > 0.1 ? brake * 0.2 : 0) * clamp(speed / 25) * cabin
                 : 0,
             mix(0.8, 1.2, slip)
         );
 
-        const spinning =
-            grounded &&
-            state.running &&
-            state.throttle &&
-            speed < 25 &&
-            slip > 0.65;
+        const spinning = grounded && state.running && state.throttle && speed < 25 && slip > 0.65;
 
-        setLoop(
-            burnout,
-            spinning ? slip * 0.45 * cabin : 0
-        );
+        setLoop(burnout, spinning ? slip * 0.45 * cabin : 0);
 
         const now = performance.now();
 
+        const brakingNow = state.running && speed > 3 && brake > 0.1;
 
-        const brakingNow =
-            state.running &&
-            speed > 3 &&
-            brake > 0.1;
-
-        const brakeStarted =
-            previousBrake <= 0.1 ||
-            brake > previousBrake + 0.2;
+        const brakeStarted = previousBrake <= 0.1 || brake > previousBrake + 0.2;
 
         if (
             brakingNow &&
-            (
-                brakeStarted &&
-                now - lastBrakeTime > 90 ||
-                now - lastBrakeTime > 850
-            )
+            ((brakeStarted && now - lastBrakeTime > 90) || now - lastBrakeTime > 850)
         ) {
+            const key = brake >= 0.9 ? "handbrake" : speed > 70 ? "hardBrake" : "brake";
 
-            const key =
-                brake >= 0.9
-                    ? "handbrake"
-                    : speed > 70
-                        ? "hardBrake"
-                        : "brake";
+            const level = key === "handbrake" ? 0.95 : key === "hardBrake" ? 0.9 : 0.8;
 
-            const level =
-                key === "handbrake"
-                    ? 0.95
-                    : key === "hardBrake"
-                        ? 0.9
-                        : 0.8;
-
-            const source = play(
-                key,
-                level * (state.interior ? 0.8 : 1),
-                1,
-                0,
-                0.8
-            );
+            const source = play(key, level * (state.interior ? 0.8 : 1), 1, 0, 0.8);
 
             if (source) {
                 lastBrakeTime = now;
@@ -857,28 +657,14 @@ export function createAudioEngine() {
 
         const hit = state.impact;
 
-        if (
-            hit &&
-            hit.serial !== lastImpact &&
-            now - hit.time < 250
-        ) {
-
+        if (hit && hit.serial !== lastImpact && now - hit.time < 250) {
             lastImpact = hit.serial;
 
             if (now - lastImpactTime > 90) {
-
-                const strength = clamp(
-                    hit.strength / 7,
-                    0.2,
-                    1
-                );
+                const strength = clamp(hit.strength / 7, 0.2, 1);
 
                 // Immediate collision audio.
-                play(
-                    "impact",
-                    mix(0.35, 1.15, strength),
-                    mix(1.15, 0.9, strength)
-                );
+                play("impact", mix(0.35, 1.15, strength), mix(1.15, 0.9, strength));
 
                 lastImpactTime = now;
             }
@@ -887,12 +673,9 @@ export function createAudioEngine() {
         const seen = new Set();
 
         for (const remote of remoteStates) {
-
             if (!listener || !remote.position) continue;
 
-            const delta = remote.position.map(
-                (x, i) => x - listener.position[i]
-            );
+            const delta = remote.position.map((x, i) => x - listener.position[i]);
 
             const distance = Math.hypot(...delta);
 
@@ -910,24 +693,14 @@ export function createAudioEngine() {
                 peers.set(remote.key, voice);
             }
 
-            const attenuation =
-                1 / (1 + Math.pow(distance / 9, 2));
+            const attenuation = 1 / (1 + Math.pow(distance / 9, 2));
 
-            const pan = distance > 0
-                ? delta.reduce(
-                    (sum, x, i) =>
-                        sum + x * listener.right[i],
-                    0
-                ) / distance
-                : 0;
+            const pan =
+                distance > 0
+                    ? delta.reduce((sum, x, i) => sum + x * listener.right[i], 0) / distance
+                    : 0;
 
-            driveVoice(
-                voice,
-                remote,
-                dt,
-                attenuation,
-                pan
-            );
+            driveVoice(voice, remote, dt, attenuation, pan);
         }
 
         for (const [key, voice] of peers) {
@@ -939,16 +712,12 @@ export function createAudioEngine() {
     }
 
     function setVolume(key, value) {
-
         if (!(key in volumes)) return;
 
         volumes[key] = clamp(Number(value) || 0);
 
         try {
-            localStorage.setItem(
-                "vx-audio",
-                JSON.stringify(volumes)
-            );
+            localStorage.setItem("vx-audio", JSON.stringify(volumes));
         } catch {}
 
         if (!ctx || failed) return;
@@ -956,20 +725,15 @@ export function createAudioEngine() {
         const node = {
             master,
             engine: engines,
-            effects
+            effects,
         }[key];
 
-        smooth(
-            node.gain,
-            key === "master" && document.hidden
-                ? 0
-                : volumes[key]
-        );
+        smooth(node.gain, key === "master" && document.hidden ? 0 : volumes[key]);
     }
 
     return {
         update,
         volumes,
-        setVolume
+        setVolume,
     };
 }

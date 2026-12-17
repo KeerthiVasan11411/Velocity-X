@@ -1,9 +1,7 @@
 import * as THREE from "three";
 import { ENVIRONMENTS } from "./environmentConfig.js";
 
-export function createEnvironmentManager({
-    scene, camera, ambient, sun
-}) {
+export function createEnvironmentManager({ scene, camera, ambient, sun }) {
     let current = "day";
     let elapsed = 0;
 
@@ -23,16 +21,11 @@ export function createEnvironmentManager({
     function resetFlake(i, top = false) {
         const j = i * 3;
 
-        positions[j] =
-            center.x + (Math.random() * 2 - 1) * radius;
+        positions[j] = center.x + (Math.random() * 2 - 1) * radius;
 
-        positions[j + 1] =
-            center.y + (top
-                ? height / 2
-                : (Math.random() - 0.5) * height);
+        positions[j + 1] = center.y + (top ? height / 2 : (Math.random() - 0.5) * height);
 
-        positions[j + 2] =
-            center.z + (Math.random() * 2 - 1) * radius;
+        positions[j + 2] = center.z + (Math.random() * 2 - 1) * radius;
     }
 
     for (let i = 0; i < count; i++) {
@@ -44,18 +37,13 @@ export function createEnvironmentManager({
 
     const geometry = new THREE.BufferGeometry();
 
-    const positionAttribute = new THREE.BufferAttribute(
-        positions, 3
-    );
+    const positionAttribute = new THREE.BufferAttribute(positions, 3);
 
     positionAttribute.setUsage(THREE.DynamicDrawUsage);
 
     geometry.setAttribute("position", positionAttribute);
 
-    geometry.setAttribute(
-        "aSize",
-        new THREE.BufferAttribute(sizes, 1)
-    );
+    geometry.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
 
     const material = new THREE.ShaderMaterial({
         transparent: true,
@@ -64,7 +52,7 @@ export function createEnvironmentManager({
 
         uniforms: {
             uScale: { value: 700 },
-            uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 3) }
+            uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 3) },
         },
 
         vertexShader: `
@@ -112,13 +100,10 @@ export function createEnvironmentManager({
                     alpha * vOpacity * 0.95
                 );
             }
-        `
+        `,
     });
 
-    const snowfall = new THREE.Points(
-        geometry,
-        material
-    );
+    const snowfall = new THREE.Points(geometry, material);
 
     snowfall.frustumCulled = false;
     snowfall.visible = false;
@@ -146,9 +131,7 @@ export function createEnvironmentManager({
 
         scene.environmentIntensity = config.reflection;
 
-        scene.fog = config.fog
-            ? new THREE.Fog(...config.fog)
-            : null;
+        scene.fog = config.fog ? new THREE.Fog(...config.fog) : null;
 
         snowfall.visible = mode === "snow";
 
@@ -171,26 +154,18 @@ export function createEnvironmentManager({
 
         center.copy(camera.position);
 
-        const wind = 1.8 +
-            Math.sin(elapsed * 0.35) * 0.9;
+        const wind = 1.8 + Math.sin(elapsed * 0.35) * 0.9;
 
         for (let i = 0; i < count; i++) {
             const j = i * 3;
 
-            positions[j] += (
-                wind +
-                Math.sin(elapsed * 1.3 + phases[i]) * 0.65
-            ) * dt;
+            positions[j] += (wind + Math.sin(elapsed * 1.3 + phases[i]) * 0.65) * dt;
 
             positions[j + 1] -= speeds[i] * dt;
 
-            positions[j + 2] +=
-                Math.cos(elapsed * 0.9 + phases[i]) *
-                0.55 * dt;
+            positions[j + 2] += Math.cos(elapsed * 0.9 + phases[i]) * 0.55 * dt;
 
-            if (
-                positions[j + 1] < center.y - height / 2
-            ) {
+            if (positions[j + 1] < center.y - height / 2) {
                 resetFlake(i, true);
             } else if (
                 Math.abs(positions[j] - center.x) > radius ||
@@ -227,6 +202,6 @@ export function createEnvironmentManager({
 
         get mode() {
             return current;
-        }
+        },
     };
 }

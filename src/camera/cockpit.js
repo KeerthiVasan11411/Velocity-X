@@ -1,24 +1,18 @@
 import * as THREE from "three";
 
 export function createCockpitSystem(vehicle, track) {
-
     const materials = new Set();
 
-    vehicle.model.traverse(object => {
-
+    vehicle.model.traverse((object) => {
         if (!object.isMesh) return;
 
-        const list = Array.isArray(object.material)
-            ? object.material
-            : [object.material];
+        const list = Array.isArray(object.material) ? object.material : [object.material];
 
-        list.forEach(material => materials.add(material));
-
+        list.forEach((material) => materials.add(material));
     });
 
     const screens = [...materials].filter(
-        material => material.name === "Screens"
-            && material.map
+        (material) => material.name === "Screens" && material.map
     );
 
     // Gentle vehicle-only material illumination.
@@ -27,74 +21,59 @@ export function createCockpitSystem(vehicle, track) {
     const lighting = [];
 
     for (const material of materials) {
-
         if (!material.emissive) continue;
 
-        if (/glass|screen|lamp|light|mirror|^LED_Red$/i.test(
-            material.name
-        )) continue;
+        if (/glass|screen|lamp|light|mirror|^LED_Red$/i.test(material.name)) continue;
 
         lighting.push({
             material,
             emissive: material.emissive.clone(),
             intensity: material.emissiveIntensity,
-            map: material.emissiveMap
+            map: material.emissiveMap,
         });
-
     }
 
     // COCKPIT_OPTIMIZATION_V2
 
     const glassMaterials = [...materials]
-        .filter(material =>
-            material.name === "Glass"
-        )
-        .map(material => ({
+        .filter((material) => material.name === "Glass")
+        .map((material) => ({
             material,
             opacity: material.opacity,
             color: material.color.clone(),
             transparent: material.transparent,
-            depthWrite: material.depthWrite
+            depthWrite: material.depthWrite,
         }));
 
     let cockpitActive = false;
 
     function setCockpit(enabled) {
-
         if (enabled === cockpitActive) return;
 
         cockpitActive = enabled;
 
         for (const entry of glassMaterials) {
-
             const m = entry.material;
 
             if (enabled) {
-
                 m.color.setHex(0xffffff);
                 m.transparent = true;
                 m.opacity = 0.02;
                 m.depthWrite = false;
-
             } else {
-
                 m.color.copy(entry.color);
                 m.opacity = entry.opacity;
                 m.transparent = entry.transparent;
                 m.depthWrite = entry.depthWrite;
-
             }
 
             m.needsUpdate = true;
-
         }
 
         for (const entry of lighting) {
-
             const m = entry.material;
 
             if (enabled) {
-
                 m.emissive.setRGB(
                     Math.max(m.color.r, 0.12),
                     Math.max(m.color.g, 0.12),
@@ -102,21 +81,15 @@ export function createCockpitSystem(vehicle, track) {
                 );
                 m.emissiveMap = m.map;
                 m.emissiveIntensity = 0.65;
-
             } else {
-
                 m.emissive.copy(entry.emissive);
                 m.emissiveIntensity = entry.intensity;
                 m.emissiveMap = entry.map;
-
             }
 
             m.needsUpdate = true;
-
         }
-
     }
-
 
     // VX_VASS_COCKPIT_SHADER_V3
 
@@ -127,7 +100,6 @@ export function createCockpitSystem(vehicle, track) {
     // No canvas drawing during gameplay.
 
     function paintBrand(ctx, x, y, w, h) {
-
         ctx.save();
 
         ctx.beginPath();
@@ -139,10 +111,7 @@ export function createCockpitSystem(vehicle, track) {
 
         const cx = x + w / 2;
 
-        const logoSize = Math.min(
-            w * 0.34,
-            h * 0.48
-        );
+        const logoSize = Math.min(w * 0.34, h * 0.48);
 
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -150,45 +119,25 @@ export function createCockpitSystem(vehicle, track) {
         ctx.font = `italic 900 ${logoSize}px Arial`;
         ctx.fillStyle = "#cbd0d6";
 
-        ctx.fillText(
-            "VASS",
-            cx,
-            y + h * 0.40
-        );
+        ctx.fillText("VASS", cx, y + h * 0.4);
 
-        ctx.font = `bold ${Math.min(
-            w * 0.052,
-            h * 0.10
-        )}px Arial`;
+        ctx.font = `bold ${Math.min(w * 0.052, h * 0.1)}px Arial`;
 
         ctx.fillStyle = "#d0d3d9";
 
-        ctx.fillText(
-            "R A C I N G   G A M E S",
-            cx,
-            y + h * 0.65,
-            w * 0.88
-        );
+        ctx.fillText("R A C I N G   G A M E S", cx, y + h * 0.65, w * 0.88);
 
         ctx.fillStyle = "#25272c";
 
-        ctx.fillRect(
-            x + w * 0.12,
-            y + h * 0.80,
-            w * 0.76,
-            Math.max(2, h * 0.012)
-        );
+        ctx.fillRect(x + w * 0.12, y + h * 0.8, w * 0.76, Math.max(2, h * 0.012));
 
         ctx.restore();
-
     }
 
     // Existing screen atlas coordinates.
     // Preserve unrelated dashboard artwork.
 
-
     function paintKinetic(ctx, x, y, w, h) {
-
         ctx.save();
 
         ctx.beginPath();
@@ -204,7 +153,6 @@ export function createCockpitSystem(vehicle, track) {
         ctx.fillRect(0, 0, 600, 205);
 
         function line(points, color, width = 1.2) {
-
             ctx.beginPath();
 
             points.forEach(([px, py], i) => {
@@ -215,39 +163,45 @@ export function createCockpitSystem(vehicle, track) {
             ctx.strokeStyle = color;
             ctx.lineWidth = width;
             ctx.stroke();
-
         }
 
         // Perfectly symmetrical racing lines
 
-        line([
-            [24, 30],
-            [112, 30],
-            [146, 60],
-            [454, 60],
-            [488, 30],
-            [576, 30]
-        ], "#292d33");
+        line(
+            [
+                [24, 30],
+                [112, 30],
+                [146, 60],
+                [454, 60],
+                [488, 30],
+                [576, 30],
+            ],
+            "#292d33"
+        );
 
-        line([
-            [24, 175],
-            [112, 175],
-            [146, 145],
-            [190, 145]
-        ], "#292d33");
+        line(
+            [
+                [24, 175],
+                [112, 175],
+                [146, 145],
+                [190, 145],
+            ],
+            "#292d33"
+        );
 
-        line([
-            [576, 175],
-            [488, 175],
-            [454, 145],
-            [410, 145]
-        ], "#292d33");
+        line(
+            [
+                [576, 175],
+                [488, 175],
+                [454, 145],
+                [410, 145],
+            ],
+            "#292d33"
+        );
 
         // Metallic silver lettering
 
-        const gradient = ctx.createLinearGradient(
-            0, 78, 0, 128
-        );
+        const gradient = ctx.createLinearGradient(0, 78, 0, 128);
 
         gradient.addColorStop(0, "#f4f5f7");
         gradient.addColorStop(0.55, "#d4d7dc");
@@ -271,16 +225,11 @@ export function createCockpitSystem(vehicle, track) {
         ctx.fillText(first, startX, 102.5);
 
         ctx.fillStyle = "#ef233c";
-        ctx.fillText(
-            last,
-            startX + firstWidth,
-            102.5
-        );
+        ctx.fillText(last, startX + firstWidth, 102.5);
 
         // Mirrored racing chevrons
 
         function chevron(px, direction) {
-
             ctx.save();
 
             ctx.translate(px, 102.5);
@@ -299,7 +248,6 @@ export function createCockpitSystem(vehicle, track) {
             ctx.fill();
 
             ctx.restore();
-
         }
 
         chevron(58, 1);
@@ -310,28 +258,30 @@ export function createCockpitSystem(vehicle, track) {
 
         // Minimal central light track
 
-        line([
-            [215, 145],
-            [385, 145]
-        ], "#292d33", 1.4);
+        line(
+            [
+                [215, 145],
+                [385, 145],
+            ],
+            "#292d33",
+            1.4
+        );
 
         ctx.restore();
-
     }
 
     const regions = [
-        [0,   0,   512, 256],
-        [512, 0,   512, 256],
-        [0,   256, 512, 256],
+        [0, 0, 512, 256],
+        [512, 0, 512, 256],
+        [0, 256, 512, 256],
         [512, 256, 512, 256],
-        [0,   512, 512, 256],
+        [0, 512, 512, 256],
         [512, 512, 512, 256],
-        [0,   768, 512, 256],
-        [512, 768, 512, 256]
+        [0, 768, 512, 256],
+        [512, 768, 512, 256],
     ];
 
     for (const material of screens) {
-
         const original = material.map;
 
         const canvas = document.createElement("canvas");
@@ -344,20 +294,14 @@ export function createCockpitSystem(vehicle, track) {
         ctx.fillRect(0, 0, 1024, 1024);
 
         for (let i = 0; i < regions.length; i++) {
-
             const [x, y, w, h] = regions[i];
 
             // Navigation / infotainment screen
             if (i === 1) {
-
                 paintBrand(ctx, x, y, w, h);
-
             } else {
-
                 paintKinetic(ctx, x, y, w, h);
-
             }
-
         }
 
         const texture = original.clone();
@@ -374,7 +318,7 @@ export function createCockpitSystem(vehicle, track) {
             originalEmissive: material.emissive.clone(),
             originalIntensity: material.emissiveIntensity,
             originalCompile: material.onBeforeCompile,
-            originalCacheKey: material.customProgramCacheKey
+            originalCacheKey: material.customProgramCacheKey,
         };
 
         displays.push(entry);
@@ -384,22 +328,16 @@ export function createCockpitSystem(vehicle, track) {
         material.emissive.setHex(0xffffff);
         material.emissiveIntensity = 0.85;
 
-        material.onBeforeCompile = function(shader, renderer) {
-
-            entry.originalCompile.call(
-                this, shader, renderer
-            );
+        material.onBeforeCompile = function (shader, renderer) {
+            entry.originalCompile.call(this, shader, renderer);
 
             shader.uniforms.vassTime = animationTime;
 
-            shader.fragmentShader =
-                "uniform float vassTime;\n" +
-                shader.fragmentShader;
+            shader.fragmentShader = "uniform float vassTime;\n" + shader.fragmentShader;
 
-            shader.fragmentShader =
-                shader.fragmentShader.replace(
-                    "#include <emissivemap_fragment>",
-                    `
+            shader.fragmentShader = shader.fragmentShader.replace(
+                "#include <emissivemap_fragment>",
+                `
                     #include <emissivemap_fragment>
 
                     #ifdef USE_EMISSIVEMAP
@@ -599,44 +537,35 @@ export function createCockpitSystem(vehicle, track) {
 
                     #endif
                     `
-                );
+            );
 
             if (texture.flipY) {
-                shader.fragmentShader =
-                    "#define VX_VASS_FLIP_Y\n" +
-                    shader.fragmentShader;
+                shader.fragmentShader = "#define VX_VASS_FLIP_Y\n" + shader.fragmentShader;
             }
-
         };
 
-        material.customProgramCacheKey = function() {
-            return entry.originalCacheKey.call(this)
-                + "|VX_VASS_COCKPIT_SHADER_V3|"
-                + texture.flipY;
+        material.customProgramCacheKey = function () {
+            return (
+                entry.originalCacheKey.call(this) + "|VX_VASS_COCKPIT_SHADER_V3|" + texture.flipY
+            );
         };
 
         material.needsUpdate = true;
-
     }
 
     function update(dt, state) {
-
         setCockpit(state.cockpit);
 
         if (!state.cockpit) return;
 
         // Only one shared number changes each frame.
-        animationTime.value =
-            (animationTime.value + Math.max(0, dt)) % 60;
-
+        animationTime.value = (animationTime.value + Math.max(0, dt)) % 60;
     }
 
     function dispose() {
-
         setCockpit(false);
 
         for (const display of displays) {
-
             const m = display.material;
 
             m.map = display.original;
@@ -651,11 +580,8 @@ export function createCockpitSystem(vehicle, track) {
             m.needsUpdate = true;
 
             display.texture.dispose();
-
         }
-
     }
 
     return { update, dispose };
-
 }

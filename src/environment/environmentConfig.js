@@ -8,7 +8,7 @@ export const ENVIRONMENTS = Object.freeze({
         sunIntensity: 2,
         sunPosition: [3000, 6000, 2000],
         reflection: 1,
-        fog: null
+        fog: null,
     },
 
     night: {
@@ -20,7 +20,7 @@ export const ENVIRONMENTS = Object.freeze({
         sunIntensity: 0.45,
         sunPosition: [-3000, 4500, 2000],
         reflection: 0.18,
-        fog: [0x101a30, 180, 1800]
+        fog: [0x101a30, 180, 1800],
     },
 
     evening: {
@@ -32,7 +32,7 @@ export const ENVIRONMENTS = Object.freeze({
         sunIntensity: 2.6,
         sunPosition: [-6000, 1200, 3000],
         reflection: 0.75,
-        fog: [0xc99485, 700, 5500]
+        fog: [0xc99485, 700, 5500],
     },
 
     snow: {
@@ -44,6 +44,6 @@ export const ENVIRONMENTS = Object.freeze({
         sunIntensity: 0.65,
         sunPosition: [3000, 6000, 2000],
         reflection: 0.45,
-        fog: [0xb1c1d0, 65, 700]
-    }
+        fog: [0xb1c1d0, 65, 700],
+    },
 });
