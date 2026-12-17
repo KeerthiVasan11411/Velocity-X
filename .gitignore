@@ -16,12 +16,10 @@ backups/
 public/pacific-route-editor.html
 
 # Generated files
-node_modules/
-dist/
-*.bak
-*.tmp
-*.log
-*.before-*
 
 
 .vx-final-cleanup-safety/
+
+# Generated diagnostic reports
+/reports/
+/tools/reports/

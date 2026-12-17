@@ -716,22 +716,29 @@ export function createVehicleEffects(scene, vehicle) {
 
         position.z += 0.12;
 
+        // VX_HEADLIGHT_ILLUMINATION_V8
+
         const light = new THREE.SpotLight(
-            0xfff3df,
-            180,
-            95,
-            Math.PI / 12,
-            0.95,
-            1.2
+            0xfff8ed,
+            2400,
+            150,
+            Math.PI / 8,
+            0.55,
+            1.5
         );
 
         light.position.copy(position);
         light.castShadow = false;
 
+        // VX_HEADLIGHT_DIRECTION_V81
+
+        const beamDistance = 35;
+        const beamPitch = THREE.MathUtils.degToRad(5);
+
         light.target.position.set(
             position.x + side * 0.7,
-            Math.max(0, position.y - 0.65),
-            position.z + 35
+            position.y - Math.tan(beamPitch) * beamDistance,
+            position.z + beamDistance
         );
 
         beams.add(light, light.target);

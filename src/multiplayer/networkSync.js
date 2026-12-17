@@ -53,13 +53,19 @@ function snapshotInterval(current, previous) {
 export function receiveSnapshot(p, d, now) {
     if (p.generation !== undefined && d.generation !== p.generation) {
         p.buffer.length = 0;
-        p.playback = undefined;
+        p.playback = undefined; p.playbackRate = 1;
         p.lastPlaybackTime = undefined;
         p.renderPosition = null;
         p.renderRotation = null;
         p.lastTarget = null;
         p.motion = null;
     }
+    if (p.generation !== d.generation) {
+        p.trajectoryLead = 0;
+        p.trajectoryOffset = null;
+        p.trajectoryRotation = null;
+    }
+
     p.generation = d.generation;
     const previous = p.buffer.at(-1);
 
@@ -102,37 +108,39 @@ export function receiveSnapshot(p, d, now) {
         p.jitterWindow ??= [];
         p.jitterWindow.push(variation);
 
-        if (p.jitterWindow.length > 48) {
+        if (p.jitterWindow.length > 90) {
             p.jitterWindow.shift();
         }
 
-        const burstJitter = percentile(
-            p.jitterWindow,
-            0.90
-        );
+        const burstJitter = percentile(p.jitterWindow, 0.95);
 
         const sourceInterval =
             p.sourceInterval || 16.67;
 
+        // VX_LAN_SMOOTH_SYNC_V113
+
+        // VX_LOW_LATENCY_SYNC_V121
+
+        const networkVariation = Math.max(
+            p.jitter * 1.75,
+            burstJitter * 1.35
+        );
+
         const desiredDelay = clamp(
             Math.max(
-                42,
-                sourceInterval * 2.35
-            ) +
-            Math.max(
-                p.jitter * 1.5,
-                burstJitter * 1.15
-            ),
-            42,
-            220
+                35,
+                sourceInterval * 2.0
+            ) + networkVariation,
+            35,
+            180
         );
 
         // Increase buffering quickly when network quality drops.
         // Reduce it slowly once the connection becomes stable.
         const gain =
             desiredDelay > p.delay
-                ? 0.18
-                : 0.025;
+                ? 0.35
+                : 0.035;
 
         p.delay += gain * (desiredDelay - p.delay);
 
@@ -149,7 +157,10 @@ export function receiveSnapshot(p, d, now) {
             distance > Math.max(12, expected + 5)) {
 
             p.buffer.length = 0;
-            p.playback = undefined;
+            p.playback = undefined; p.playbackRate = 1;
+            p.trajectoryLead = 0;
+            p.trajectoryOffset = null;
+            p.trajectoryRotation = null;
             p.renderPosition = null;
             p.lastTarget = null;
             p.motion = null;
@@ -215,7 +226,7 @@ export function receiveSnapshot(p, d, now) {
     p.history.push({ t, d });
     while (p.history.length > 128 || t - p.history[0].t > 2000) p.history.shift();
 
-    if (p.buffer.length > 32) {
+    if (p.buffer.length > 64) {
         p.buffer.shift();
     }
 
@@ -256,19 +267,222 @@ function hermite(a, b, va, vb, f, seconds) {
     });
 }
 
+// VX_TRAJECTORY_COMPENSATION_V122
+
+const vxLeadVelocity = new T.Vector3();
+const vxLeadAcceleration = new T.Vector3();
+const vxLeadDisplacement = new T.Vector3();
+const vxLeadAxis = new T.Vector3();
+const vxLeadRotation = new T.Quaternion();
+const vxLeadDelta = new T.Quaternion();
+
+// VX_TRAJECTORY_STABILITY_V123
+
+function compensateTrajectory(p, pose, now, dt) {
+
+    const step = clamp(
+        Number.isFinite(dt) ? dt : 0,
+        0,
+        0.1
+    );
+
+    const velocity = vxLeadVelocity.fromArray(pose.v);
+
+    const speed = velocity.length();
+
+    const age = Math.max(0, now - p.received);
+
+    const grounded =
+        Array.isArray(pose.contacts) &&
+        pose.contacts.filter(Boolean).length >= 3;
+
+    const braking = Boolean(pose.flags?.[1]);
+    const handbrake = Boolean(pose.flags?.[2]);
+
+    const acceleration =
+        vxLeadAcceleration.fromArray(
+            p.motion?.acceleration || [0, 0, 0]
+        );
+
+    const angular =
+        vxLeadAxis.fromArray(
+            p.motion?.angular || [0, 0, 0]
+        );
+
+    const angularSpeed = angular.length();
+
+    let confidence = 1;
+
+    confidence *= clamp(
+        1 - (p.jitter || 0) / 35,
+        0,
+        1
+    );
+
+    confidence *= clamp(
+        (100 - age) / 65,
+        0,
+        1
+    );
+
+    confidence *= clamp(
+        1 - angularSpeed / 4,
+        0.25,
+        1
+    );
+
+    confidence *= clamp(
+        1 - acceleration.length() / 30,
+        0.35,
+        1
+    );
+
+    if (braking) confidence *= 0.35;
+
+    if (
+        handbrake ||
+        !grounded ||
+        !p.motion ||
+        p.mode !== "INTERP"
+    ) {
+        confidence = 0;
+    }
+
+    // Gradual activation at low speeds.
+    confidence *= clamp(
+        (speed - 0.15) / 1.5,
+        0,
+        1
+    );
+
+    const availableDelay = Math.max(
+        0,
+        now - p.sampleTime
+    );
+
+    const desiredLead =
+        Math.min(
+            0.030,
+            availableDelay / 1000 * 0.65
+        ) * confidence;
+
+    p.trajectoryLead = desiredLead;
+
+    vxLeadDisplacement
+        .copy(velocity)
+        .multiplyScalar(desiredLead)
+        .addScaledVector(
+            acceleration,
+            0.5 * desiredLead * desiredLead
+        );
+
+    if (vxLeadDisplacement.dot(velocity) < 0) {
+        vxLeadDisplacement.set(0, 0, 0);
+    }
+
+    const horizontal = Math.hypot(
+        vxLeadDisplacement.x,
+        vxLeadDisplacement.z
+    );
+
+    if (horizontal > 1.8) {
+        const scale = 1.8 / horizontal;
+        vxLeadDisplacement.x *= scale;
+        vxLeadDisplacement.z *= scale;
+    }
+
+    vxLeadDisplacement.y = clamp(
+        vxLeadDisplacement.y,
+        -0.12,
+        0.12
+    );
+
+    // Smooth the actual compensation displacement,
+    // not merely the prediction duration.
+
+    p.trajectoryOffset ??= new T.Vector3();
+    p.trajectoryRotation ??= new T.Quaternion();
+
+    const positionBlend =
+        1 - Math.exp(-14 * step);
+
+    p.trajectoryOffset.lerp(
+        vxLeadDisplacement,
+        positionBlend
+    );
+
+    // Smooth rotational compensation independently.
+
+    vxLeadDelta.identity();
+
+    if (angularSpeed > 1e-6) {
+
+        const angle = Math.min(
+            angularSpeed * desiredLead,
+            Math.PI / 45
+        );
+
+        vxLeadDelta.setFromAxisAngle(
+            angular.multiplyScalar(1 / angularSpeed),
+            angle
+        );
+    }
+
+    const rotationBlend =
+        1 - Math.exp(-16 * step);
+
+    p.trajectoryRotation.slerp(
+        vxLeadDelta,
+        rotationBlend
+    );
+
+    vxLeadRotation
+        .fromArray(pose.q)
+        .normalize()
+        .premultiply(p.trajectoryRotation)
+        .normalize();
+
+    return {
+        ...pose,
+
+        p: [
+            pose.p[0] + p.trajectoryOffset.x,
+            pose.p[1] + p.trajectoryOffset.y,
+            pose.p[2] + p.trajectoryOffset.z
+        ],
+
+        q: vxLeadRotation.toArray()
+    };
+}
 export function sampleSnapshot(p, now, dt) {
     const b = p.buffer;
 
     if (!b.length) return null;
 
-    const desired = now - p.delay;
+    const latest = b.at(-1);
+
+    const sourceInterval =
+        p.sourceInterval || 16.67;
+
+    const safeDelay = Math.max(
+        35,
+        p.delay
+    );
+
+    const desired = Math.min(
+        now - safeDelay,
+        latest.t - Math.min(
+            sourceInterval * 0.5,
+            12
+        )
+    );
 
     if (
         p.playback === undefined ||
         p.lastPlaybackTime === undefined ||
         now - p.lastPlaybackTime > 750
     ) {
-        p.playback = desired;
+        p.playback = desired; p.playbackRate = 1;
     } else {
 
         const advance = Math.max(
@@ -281,13 +495,74 @@ export function sampleSnapshot(p, now, dt) {
 
         // Small playback-rate adjustments keep playback centred
         // inside the interpolation buffer without hard snapping.
-        const rate = clamp(
-            1 + error / 360,
-            0.92,
-            1.08
+        // VX_ADAPTIVE_PLAYBACK_V124
+
+        const jitter = Math.max(
+            0,
+            p.jitter || 0
         );
 
-        p.playback += advance * rate;
+        const snapshotAge = Math.max(
+            0,
+            now - p.received
+        );
+
+        const sourceInterval =
+            p.sourceInterval || 16.67;
+
+        const networkStress = clamp(
+            Math.max(
+                jitter / 25,
+                (snapshotAge - sourceInterval * 2) / 100
+            ),
+            0,
+            1
+        );
+
+        // Keep the original response on a stable LAN.
+        // Allow a wider adjustment during network instability.
+
+        const adjustment =
+            0.08 + networkStress * 0.04;
+
+        const responseWindow =
+            360 - networkStress * 100;
+
+        // Ignore insignificant timing errors.
+
+        const effectiveError =
+            Math.abs(error) < 2
+                ? 0
+                : error;
+
+        const desiredRate = clamp(
+            1 + effectiveError / responseWindow,
+            1 - adjustment,
+            1 + adjustment
+        );
+
+        // Smooth playback-rate changes to avoid visible
+        // acceleration and deceleration oscillations.
+
+        const previousRate =
+            Number.isFinite(p.playbackRate)
+                ? p.playbackRate
+                : 1;
+
+        const step = clamp(
+            advance / 1000,
+            0,
+            0.1
+        );
+
+        const blend =
+            1 - Math.exp(-18 * step);
+
+        p.playbackRate =
+            previousRate +
+            (desiredRate - previousRate) * blend;
+
+        p.playback += advance * p.playbackRate;
     }
 
     p.lastPlaybackTime = now;
@@ -304,7 +579,13 @@ export function sampleSnapshot(p, now, dt) {
 
     if (target <= a.t) {
         p.mode = "BUFFER";
-        return a.d;
+
+        return compensateTrajectory(
+            p,
+            a.d,
+            now,
+            dt
+        );
     }
 
     if (z && target <= z.t) {
@@ -322,7 +603,7 @@ export function sampleSnapshot(p, now, dt) {
             .normalize()
             .toArray();
 
-        return {
+        return compensateTrajectory(p, {
             ...(f < 0.5 ? a.d : z.d),
 
             p: hermite(
@@ -341,10 +622,12 @@ export function sampleSnapshot(p, now, dt) {
             steer:
                 a.d.steer +
                 (z.d.steer - a.d.steer) * f
-        };
+        }, now, dt);
     }
 
     const last = b.at(-1);
+
+    p.trajectoryLead = 0;
 
     const raw = Math.max(
         0,
@@ -397,12 +680,12 @@ export function sampleSnapshot(p, now, dt) {
     if (rate > 1e-6) predictedQ.premultiply(
         motionDelta.setFromAxisAngle(axis.multiplyScalar(1 / rate), rate * travel)
     ).normalize();
-    return {
+    return compensateTrajectory(p, {
         ...last.d,
         p: last.d.p.map((x, i) => x + v[i] * horizon + 0.5 * acceleration[i] * horizon * horizon),
         q: predictedQ.toArray(),
         v: v.map((x, i) => (x + acceleration[i] * horizon) * velocityScale)
-    };
+    }, now, dt);
 }
 
 // VX_NETCODE_V5_STAGE2
@@ -490,6 +773,8 @@ export function reconcilePose(p, pose, dt) {
                     ? p.lastSampleVelocity
                     : pose.v;
 
+            // VX_VISUAL_RECONCILIATION_V125
+
             const projected =
                 syncVecB
                     .copy(p.renderPosition)
@@ -497,6 +782,25 @@ export function reconcilePose(p, pose, dt) {
                         syncVecA.fromArray(previousVelocity),
                         advance
                     );
+
+            // Include bounded acceleration when projecting
+            // the previously displayed trajectory.
+
+            if (
+                p.motion &&
+                advance > 0 &&
+                Math.hypot(...previousVelocity) > 0.3 &&
+                p.lastMode === "PREDICT"
+            ) {
+                syncVecA
+                    .fromArray(p.motion.acceleration)
+                    .clampLength(0, 12);
+
+                projected.addScaledVector(
+                    syncVecA,
+                    0.5 * advance * advance
+                );
+            }
 
             const newCorrection =
                 projected.sub(target);
@@ -530,20 +834,97 @@ export function reconcilePose(p, pose, dt) {
 
                 // Do not replace an existing correction instantly.
                 // Blending avoids correction-direction oscillation.
+                const existingLength =
+                    p.correction.length();
+
+                const alignment =
+                    existingLength > 0.015 &&
+                    correctionDistance > 0.015
+                        ? clamp(
+                            p.correction.dot(newCorrection) /
+                            (
+                                existingLength *
+                                newCorrection.length()
+                            ),
+                            -1,
+                            1
+                        )
+                        : 1;
+
+                // Opposing small corrections can indicate
+                // packet-to-packet prediction oscillation.
+
+                const correctionBlend =
+                    correctionDistance > 2
+                        ? 0.88
+                        : alignment < 0
+                            ? 0.45
+                            : 0.72;
+
                 p.correction.lerp(
                     newCorrection,
-                    0.72
+                    correctionBlend
                 );
             }
 
+            const projectedRotation =
+                syncYawQuat.copy(p.renderRotation);
+
+            if (
+                p.motion &&
+                advance > 0 &&
+                p.lastMode === "PREDICT"
+            ) {
+                const axis =
+                    motionAxis.fromArray(
+                        p.motion.angular
+                    );
+
+                const angularSpeed = axis.length();
+
+                if (angularSpeed > 1e-6) {
+
+                    const angle = Math.min(
+                        angularSpeed * advance,
+                        Math.PI / 30
+                    );
+
+                    motionDelta.setFromAxisAngle(
+                        axis.multiplyScalar(
+                            1 / angularSpeed
+                        ),
+                        angle
+                    );
+
+                    projectedRotation
+                        .premultiply(motionDelta)
+                        .normalize();
+                }
+            }
+
             p.rotationCorrection
-                .copy(p.renderRotation)
+                .copy(projectedRotation)
                 .multiply(
                     syncQuatB
                         .copy(rotation)
                         .invert()
                 )
                 .normalize();
+
+            // Suppress negligible rotational noise.
+
+            const rotationError =
+                2 * Math.acos(
+                    clamp(
+                        Math.abs(p.rotationCorrection.w),
+                        0,
+                        1
+                    )
+                );
+
+            if (rotationError < Math.PI / 1800) {
+                p.rotationCorrection.identity();
+            }
         }
 
         const correctionLength =
@@ -552,7 +933,9 @@ export function reconcilePose(p, pose, dt) {
         // Distance-aware convergence:
         // tiny errors = gentle
         // large errors = faster recovery
-        const positionRate =
+        const speed = Math.hypot(...pose.v);
+
+        const basePositionRate =
             correctionLength < 0.15
                 ? 8
                 : correctionLength < 0.75
@@ -560,6 +943,26 @@ export function reconcilePose(p, pose, dt) {
                     : correctionLength < 2
                         ? 15
                         : 21;
+
+        // Resolve larger errors faster while retaining
+        // gentle convergence for small corrections.
+
+        const urgency = clamp(
+            (correctionLength - 0.5) / 3,
+            0,
+            1
+        );
+
+        const stationaryRecovery =
+            speed < 0.3 ? 3 : 0;
+
+        const positionRate = clamp(
+            basePositionRate +
+            urgency * 4 +
+            stationaryRecovery,
+            8,
+            25
+        );
 
         p.correction.multiplyScalar(
             Math.exp(
@@ -569,9 +972,25 @@ export function reconcilePose(p, pose, dt) {
 
         // Slightly gentler rotational correction avoids steering
         // twitch when the remote car is cornering.
+        const angularError =
+            2 * Math.acos(
+                clamp(
+                    Math.abs(p.rotationCorrection.w),
+                    0,
+                    1
+                )
+            );
+
+        const rotationRate =
+            14 + clamp(
+                angularError / (Math.PI / 6),
+                0,
+                1
+            ) * 6;
+
         const rotationBlend =
             1 - Math.exp(
-                -14 * step
+                -rotationRate * step
             );
 
         p.rotationCorrection.slerp(

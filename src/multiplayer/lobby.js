@@ -608,7 +608,7 @@ if (!loading) {
 }
     let loadingId=null;
     let revealToken=0;
-    function hideLoading(){loadingId=null;const t=++revealToken;loading.hidden=true;}
+    function hideLoading(){loadingId=null;++revealToken;loading.hidden=true;}
     function revealWorld(){const t=++revealToken;loadingId=null;const anim=loading.animate([{opacity:1},{opacity:0}],{duration:450,easing:"ease-out"});anim.finished.then(()=>{if(t===revealToken)loading.hidden=true;}).catch(()=>{});}
 
 

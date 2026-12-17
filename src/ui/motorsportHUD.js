@@ -1,5 +1,5 @@
 import {VEHICLE_SPECS} from "../vehicles/vehicleConfig.js";
-export function installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,setFpsLimit,getPerformanceText}) {
+export function installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,setFpsLimit,setMotionBlurQuality,getPerformanceText}) {
  const $=id=>document.getElementById(id);
  const isPacific = new URLSearchParams(location.search).get('vxMap') === 'pacific-rush';
  if (isPacific) document.title = 'VelocityX - Pacific Rush';
@@ -250,9 +250,16 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
 `;document.head.append(style);
  const overlay=$("vx-pause-overlay"),content=$("vx-menu-content");
  let opened=false,shown=false,displaySpeed=0,mapTime=0,fps=false,mini=true,quality="High",fpsLimit=0;
+
+ let motionBlurQuality = quality;
  try{
   const saved=JSON.parse(localStorage.getItem("vx-hud-settings")||"{}");
   if(["Low","Medium","High","Ultra"].includes(saved.quality))quality=saved.quality;
+
+  motionBlurQuality =
+      ["Off","Low","Medium","High","Ultra"].includes(saved.motionBlurQuality)
+          ? saved.motionBlurQuality
+          : quality;
   if([0,60,120].includes(Number(saved.fpsLimit))){
   fpsLimit=Number(saved.fpsLimit);
 }else{
@@ -264,8 +271,10 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  }catch{}
  setRenderQuality(quality);
  setFpsLimit?.(fpsLimit);
+ setMotionBlurQuality?.(motionBlurQuality);
+
  function saveHudSettings(){
-  try{localStorage.setItem("vx-hud-settings",JSON.stringify({quality,fpsLimit,fps,mini}));}catch{}
+  try{localStorage.setItem("vx-hud-settings",JSON.stringify({quality,fpsLimit,fps,mini,motionBlurQuality}));}catch{}
  }
 
   let drawMap;
@@ -703,7 +712,13 @@ drawMap = function(canvas, full = false) {
 function close(){if(!opened)return;opened=false;overlay.hidden=true;document.body.classList.remove("vx-menu-open");}
  function page(name="main"){const online=!!race.online;const buttons=(items)=>items.map(([a,t])=>`<button data-action="${a}">${t}</button>`).join("");
  if(name==="main")content.innerHTML=`<h1>${online?"RACE MENU":"GAME PAUSED"}</h1><small>${online?"Race continues while this menu is open.":(isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS")}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],["controls","CONTROLS"],["exit",online?"LEAVE RACE":"RETURN TO LOBBY"]]);
- if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;setRenderQuality(quality);saveHudSettings();};$("vx-fps-limit").value=String(fpsLimit);$("vx-fps-limit").onchange=e=>{fpsLimit=Number(e.target.value)||0;setFpsLimit?.(fpsLimit);saveHudSettings();};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>{fps=e.target.checked;saveHudSettings();};$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>{mini=e.target.checked;saveHudSettings();};}
+ if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>Motion Blur<select id="vx-motion-blur"><option>Off</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;setRenderQuality(quality);saveHudSettings();};$("vx-motion-blur").value=motionBlurQuality;
+$("vx-motion-blur").onchange=e=>{
+    motionBlurQuality=e.target.value;
+    setMotionBlurQuality?.(motionBlurQuality);
+    saveHudSettings();
+};
+$("vx-fps-limit").value=String(fpsLimit);$("vx-fps-limit").onchange=e=>{fpsLimit=Number(e.target.value)||0;setFpsLimit?.(fpsLimit);saveHudSettings();};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>{fps=e.target.checked;saveHudSettings();};$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>{mini=e.target.checked;saveHudSettings();};}
  if(name==="controls")content.innerHTML="<h1>CONTROLS</h1><p>WASD / arrows Ã¢â‚¬â€ Drive<br>Space Ã¢â‚¬â€ Handbrake<br>C Ã¢â‚¬â€ Camera<br>T Ã¢â‚¬â€ Recover<br>R Ã¢â‚¬â€ Reset (Free Ride)<br>ESC Ã¢â‚¬â€ Menu</p>"+buttons([["main","BACK"]]);
  if(name==="map"){content.innerHTML='<h1>WORLD MAP</h1><canvas id="vx-full-map" width="480" height="480"></canvas>'+buttons([["resume","BACK TO GAME"]]);drawMap($("vx-full-map"),true);}
  if(name==="engine")content.innerHTML="<h1>ENGINE</h1><p>Stop the car before switching off the engine.</p>"+buttons([["engine-toggle",driving.engineLabel],["main","BACK"]]);

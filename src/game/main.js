@@ -36,6 +36,20 @@ const GRAPHICS_CONFIG = {
 
 let renderQuality = "High";
 
+// VX_MOTION_BLUR_SETTINGS_V3
+
+let motionBlurQuality = "High";
+
+function setMotionBlurQuality(quality) {
+
+    if (
+        ["Off", "Low", "Medium", "High", "Ultra"]
+            .includes(quality)
+    ) {
+        motionBlurQuality = quality;
+    }
+}
+
 // Remove the obsolete saved 30 FPS cap once.
 try {
     if (!localStorage.getItem("vx-fps-v3-migrated")) {
@@ -204,9 +218,99 @@ root.traverse(object => {
         staticMeshCount++;
     }
 });
-const pacificOptimization = PACIFIC_RUSH
-    ? optimizeStaticMap(root, scene)
-    : null;
+// VX_PACIFIC_ROAD_LIGHTING_V81
+
+if (PACIFIC_RUSH) {
+
+    const convertedMaterials = new Map();
+
+    let inspected = 0;
+    let converted = 0;
+
+    function makeRoadLightResponsive(material) {
+
+        if (!material) {
+            return material;
+        }
+
+        inspected++;
+
+        if (!material.isMeshBasicMaterial) {
+            return material;
+        }
+
+        if (convertedMaterials.has(material)) {
+            return convertedMaterials.get(material);
+        }
+
+        const replacement = new T.MeshLambertMaterial({
+            name: material.name,
+            color: material.color.clone(),
+            map: material.map,
+            lightMap: material.lightMap,
+            lightMapIntensity: material.lightMapIntensity,
+            aoMap: material.aoMap,
+            aoMapIntensity: material.aoMapIntensity,
+            transparent: material.transparent,
+            opacity: material.opacity,
+            alphaMap: material.alphaMap,
+            alphaTest: material.alphaTest,
+            side: material.side,
+            depthWrite: material.depthWrite,
+            depthTest: material.depthTest,
+            vertexColors: material.vertexColors,
+            toneMapped: material.toneMapped,
+            fog: material.fog,
+            polygonOffset: material.polygonOffset,
+            polygonOffsetFactor: material.polygonOffsetFactor,
+            polygonOffsetUnits: material.polygonOffsetUnits
+        });
+
+        replacement.userData = {
+            ...material.userData
+        };
+
+        convertedMaterials.set(
+            material,
+            replacement
+        );
+
+        converted++;
+
+        return replacement;
+    }
+
+    for (const road of roads) {
+
+        if (!road.isMesh || !road.material) {
+            continue;
+        }
+
+        if (Array.isArray(road.material)) {
+
+            road.material = road.material.map(
+                makeRoadLightResponsive
+            );
+
+        } else {
+
+            road.material = makeRoadLightResponsive(
+                road.material
+            );
+        }
+    }
+
+    console.info(
+        "[VX Pacific Lighting V8.1]",
+        {
+            inspected,
+            converted,
+            roadMeshes: roads.length
+        }
+    );
+}
+
+if (PACIFIC_RUSH) optimizeStaticMap(root, scene);
 
 let driving;function overview(){driving?.stop();controls.enabled=true;const c=bounds.getCenter(new T.Vector3());const s=bounds.getSize(new T.Vector3());const d=Math.max(s.x,s.z);controls.target.copy(c);camera.position.copy(c).add(new T.Vector3(d*.6,d*.9,d*.6));controls.update();}
 if(!PACIFIC_RUSH) installRoadSafety(scene);
@@ -214,9 +318,9 @@ const race=createRace(scene,track); driving=createDrivingSystem({scene,camera,tr
 
 overview();const net=installNetworkRace({scene,driving,race,environment});window.addEventListener('vx:lobby-open',()=>{if(!race.online)overview();});window.addEventListener('vx:free-drive',async e=>{const {car,weather,done}=e.detail;try{if(race.online||driving.active)throw Error('Driving session active');driving.selectCar(car);race.setFreeMode();environment.setMode(weather??"day");await driving.start();done(driving.active);}catch(err){console.error(err);done(false);}});// VX_WEATHER_LOCK_V1: Weather is selected before driving.
 
-const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,setFpsLimit,getPerformanceText:()=>performanceText});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));
+const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,setFpsLimit,setMotionBlurQuality,getPerformanceText:()=>performanceText});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));
 
-let last=performance.now(),lastFrame=last,fpsStart=last,frames=0;renderer.setAnimationLoop(()=>{const now=performance.now();/* VX_FPS_ENGINE_V2: Simulation independent of render cap */const dt=Math.min((now-last)/1000,.05);last=now;if(!document.getElementById('vx-multiplayer')?.hidden&&!race.online){audio.update(dt,null);return;}if(driving.active){if(!motorsportHUD.paused)driving.update(dt);}else controls.update();net.update(dt);audioRight.set(1,0,0).applyQuaternion(camera.quaternion);audio.update(dt,driving.audioState,net.audioStates,{position:camera.position.toArray(),right:audioRight.toArray()},motorsportHUD.paused);motorsportHUD.update(dt);
+let last=performance.now(),lastFrame=last,fpsStart=last,frames=0;renderer.setAnimationLoop(()=>{const now=performance.now();/* VX_FPS_ENGINE_V2: Simulation independent of render cap */const dt=Math.min((now-last)/1000,.05);last=now;if(!document.getElementById('vx-multiplayer')?.hidden&&!race.online){audio.update(dt,null);return;}if(driving.active){if(!motorsportHUD.paused)driving.update(dt);}else controls.update();net.update(dt);audioRight.set(1,0,0).applyQuaternion(camera.quaternion);const localAudioState=driving.audioState;audio.update(dt,localAudioState,net.audioStates,{position:camera.position.toArray(),right:audioRight.toArray()},motorsportHUD.paused);motorsportHUD.update(dt);
 environment.update(dt);
 const frameInterval = fpsLimit > 0
     ? 1000 / fpsLimit
@@ -242,10 +346,25 @@ if (
         lastFrame = now;
     }
 
-    ultraGraphics.render(scene, camera, renderQuality);
+    ultraGraphics.render(
+        scene,
+        camera,
+        renderQuality,
+        {
+            active: driving.active,
+            paused: motorsportHUD.paused,
+            running: localAudioState?.running === true,
+            speed: localAudioState?.speed ?? 0,
+            interior: localAudioState?.interior === true,
+            generation: driving.respawnGeneration,
+            blurQuality: motionBlurQuality,
+            protectionRoot: driving.renderProtectionRoot,
+            fpsLimit
+        }
+    );
     frames++;
 }
-const wallElapsed=(now-fpsStart)/1000;if(wallElapsed>=.5){performanceText=`${Math.round(frames/wallElapsed)} FPS Â· ${ultraGraphics.sceneCalls} calls`;fpsStart=now;frames=0;}});
+const wallElapsed=(now-fpsStart)/1000;if(wallElapsed>=.5){performanceText=`${Math.round(frames/wallElapsed)} FPS`;fpsStart=now;frames=0;}});
 let resizeFrame=0;function fitGame(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const r=renderer.domElement.getBoundingClientRect();const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));camera.aspect=w/h;camera.updateProjectionMatrix();applyRenderQuality(w,h);renderer.setSize(w,h,false);});}addEventListener('resize',fitGame);window.visualViewport?.addEventListener('resize',fitGame);document.addEventListener('fullscreenchange',fitGame);new ResizeObserver(fitGame).observe(renderer.domElement);fitGame();
 }catch(e){console.error(e);const st=document.getElementById('vass-status'),rt=document.getElementById('vass-retry');if(st)st.textContent='FAILED TO INITIALIZE VELOCITYX: '+(e?.message||'Unknown error');if(rt)rt.hidden=false;}
 

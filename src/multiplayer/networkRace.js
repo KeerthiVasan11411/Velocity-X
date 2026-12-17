@@ -1,4 +1,9 @@
 import * as T from "three";
+
+// VX_SYNC_LAB_V128
+import {
+    createSyncDashboard
+} from "./diagnostics/syncDashboard.js";
 import {encodePose,decodePose} from "./poseCodec.js";
 import {
     receiveSnapshot,
@@ -9,6 +14,10 @@ import {createVehicleEffects} from "../vehicles/vehicleEffects.js";
 import {socket} from "./socket.js";
 import {loadVehicle,disposeVehicle} from "../vehicles/vehicleLoader.js";
 export function installNetworkRace({scene,driving,race,environment}){
+
+    const syncLab = import.meta.env.DEV
+        ? createSyncDashboard()
+        : null;
  let session=null,offset=0,finished=false,boardElapsed=0,rows=[],seq=0;
  let lastImpactId=0,lastSentGeneration=-1,lastPoseSignature="",lastPoseImpact=-1; // VX_NETCODE_V4_STAGE2A
  let ping=null,probeAt=0,probePending=false,lastSend=0,statusTimer=0;
@@ -241,7 +250,9 @@ body.vx-menu-open #vx-live-standings {
  function updateVisual(p,pose){const v=p.visual;if(!v)return;const root=p.car.root;v.label.position.copy(root.position);v.label.position.y+=p.car.size.y+.35;v.label.visible=root.visible;
 
  }
- function cleanup(reason){clearTimeout(statusTimer);notice.hidden=true;board.hidden=true;expanded=false;rows=[];session=null;offset=0;probePending=false;probeAt=0;diagnostics.hidden=true;resetTelemetry();for(const p of peers.values())removePeer(p);peers.clear();race.endOnline();driving.stop();if(reason){results.hidden=true;status.hidden=false;status.textContent=reason;}else{status.hidden=true;status.textContent="";}}
+ function cleanup(reason){
+
+    syncLab?.endSession();clearTimeout(statusTimer);notice.hidden=true;board.hidden=true;expanded=false;rows=[];session=null;offset=0;probePending=false;probeAt=0;diagnostics.hidden=true;resetTelemetry();for(const p of peers.values())removePeer(p);peers.clear();race.endOnline();driving.stop();if(reason){results.hidden=true;status.hidden=false;status.textContent=reason;}else{status.hidden=true;status.textContent="";}}
  window.addEventListener("vx:free-drive",()=>{status.hidden=true;});
  window.addEventListener("vx:return-lobby",()=>{status.hidden=true;});
  window.addEventListener("vx:leave-race",()=>{if(!session)return;socket.emit("room:leave");cleanup("");window.dispatchEvent(new Event("vx:return-lobby"));});
@@ -348,8 +359,13 @@ diagnostics.textContent=
     updateVisual(p,null);
     p.effects?.setHeadlights(false);
     p.effects?.reset();
-    p.renderPosition=null;
-    p.playback=undefined;
+    p.renderPosition = null;
+    p.renderRotation = null;
+    p.playback = undefined;
+    p.playbackRate = 1;
+    p.trajectoryLead = 0;
+    p.trajectoryOffset = null;
+    p.trajectoryRotation = null;
     continue;
 }
  const sampled=sample(p,now,dt);
@@ -357,7 +373,12 @@ if(!sampled)continue;
 const s=reconcilePose(p,sampled,dt);
  if(p.correction){correctionSum+=p.correction.length();correctionCount++;}
  root.position.fromArray(s.p);root.quaternion.fromArray(s.q).normalize();root.visible=true;updateVisual(p,null);
- if(age<=750 && now-(p.respawnAt??-Infinity)>=180){
+ // VX_COLLISION_COMPENSATION_V127
+
+    if (
+        age <= 300 &&
+        now - (p.respawnAt ?? -Infinity) >= 180
+    ) {
     driving.syncOpponent(id,s,p.car.size);
 }else{
     driving.removeOpponent(id);
@@ -366,9 +387,32 @@ const s=reconcilePose(p,sampled,dt);
  for(let i=0;i<4;i++){const w=p.car.wheels[i];netYaw.setFromAxisAngle(netY,i<2?s.steer:0);netRoll.setFromAxisAngle(netX,w.right?-s.spin[i]:s.spin[i]);w.object.quaternion.copy(netYaw).multiply(w.baseQuaternion).multiply(netRoll);}
  const v=netVel.set(s.v[0],s.v[1],s.v[2]),f=netFwd.set(0,0,1).applyQuaternion(root.quaternion);
  const c=s.contacts;const adapter={wheelIsInContact:i=>!!c[i],wheelContactPoint:i=>c[i]?{x:c[i][0],y:c[i][1],z:c[i][2]}:null,wheelContactNormal:i=>c[i]?{x:c[i][3],y:c[i][4],z:c[i][5]}:null};
- p.effects?.setHeadlights(s.headlights===true);
+ // VX_DISCRETE_EVENTS_V126
+
+    const confirmedVisualState =
+        p.state &&
+        p.state.generation === p.generation &&
+        age < 150
+            ? p.state
+            : s;
+
+    p.effects?.setHeadlights(
+        confirmedVisualState.headlights === true
+    );
  p.effects?.update(dt,{controller:adapter,velocity:v,speed:Math.hypot(v.x,v.z)*3.6,signedSpeed:v.dot(f),accelerate:s.flags[0],brake:s.flags[1],handbrake:s.flags[2]});
- }else p.effects?.reset();}boardElapsed+=dt;if(boardElapsed>=.2){boardElapsed=0;if(!race.locked){socket.volatile.emit("race:progress",{id:session.id,progress:race.standings});renderBoard();}}// VX_NETCODE_V4_STAGE4B: conservative adaptive transmission.
+ }else p.effects?.reset();}if (syncLab) {
+
+    syncLab.capture({
+        now,
+        ping,
+        peers,
+        netLab,
+        transport:
+            socket.io.engine?.transport?.name || "--"
+    });
+}
+
+boardElapsed+=dt;if(boardElapsed>=.2){boardElapsed=0;if(!race.locked){socket.volatile.emit("race:progress",{id:session.id,progress:race.standings});renderBoard();}}// VX_NETCODE_V4_STAGE4B: conservative adaptive transmission.
  const pose=driving.snapshot;
  if(pose){
     const speed=Math.hypot(...pose.v);

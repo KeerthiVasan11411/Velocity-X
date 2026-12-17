@@ -26,7 +26,6 @@ export function createDrivingSystem({
     let physics = null;
     let respawnGeneration = 0; // VX_NETCODE_V4_STAGE2B
     let audioQueue = null, audioCollider = null, audioImpact = null, audioSerial = 0;
-    let audioBrake = 0;
     let lastPeerCollisionTime = -Infinity;
     let lastWallHitTime = -Infinity;
     const oppTarget = new THREE.Vector3();
@@ -53,9 +52,40 @@ export function createDrivingSystem({
         const now=performance.now();
         for(const [id,p] of opponents){
             const age=(now-p.received)/1000;
-            if(age>.75){physics.world.removeRigidBody(p.body);opponents.delete(id);continue;}
-            const lead=Math.min(0.06,Math.max(0,age)),v=p.pose.v;
-            oppTarget.set(p.pose.p[0]+v[0]*lead,p.pose.p[1]+v[1]*lead,p.pose.p[2]+v[2]*lead);
+            if (age > 0.30) {
+                physics.world.removeRigidBody(p.body);
+                opponents.delete(id);
+                continue;
+            }
+            // VX_COLLISION_COMPENSATION_V127
+
+            const v = p.pose.v;
+
+            // The supplied pose has already passed through
+            // network interpolation and visual reconciliation.
+
+            const horizontalSpeed = Math.hypot(
+                v[0],
+                v[2]
+            );
+
+            const lead = Math.min(
+                0.020,
+                Math.max(0, age),
+                0.50 / Math.max(horizontalSpeed, 0.001)
+            );
+
+            const verticalLead = THREE.MathUtils.clamp(
+                v[1] * lead,
+                -0.08,
+                0.08
+            );
+
+            oppTarget.set(
+                p.pose.p[0] + v[0] * lead,
+                p.pose.p[1] + verticalLead,
+                p.pose.p[2] + v[2] * lead
+            );
             const old=p.body.translation();oppOld.set(old.x,old.y,old.z);
             oppDelta.subVectors(oppTarget,oppOld);
             const q=p.pose.q,rot={x:q[0],y:q[1],z:q[2],w:q[3]};
@@ -1955,7 +1985,6 @@ function removeCurrentVehicle() {
                 .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
                 .setContactForceEventThreshold(1000), body);
             audioImpact = null;
-            audioBrake = 0;
             lastPeerCollisionTime = -Infinity;
             lastWallHitTime = -Infinity;
 
@@ -3076,7 +3105,6 @@ function removeCurrentVehicle() {
                 }
             }
         }
-        audioBrake = handbrake ? 1 : (braking >= 120 ? .65 : (driftActive ? .45 : 0));
         physics.world.step(audioQueue);
         audioQueue.drainContactForceEvents(event => {
             if (!audioCollider) return;
@@ -3365,6 +3393,10 @@ return {
                     : 0,impact:audioImpact,grounded,slip:grounded&&!parked?Math.min(1,lateral/7+(pressed("Space")?speed/80:0)):0,
                 position:[p.x,p.y,p.z],velocity:[v.x,v.y,v.z]};
         },
+        get renderProtectionRoot() {
+            return vehicle?.root ?? null;
+        },
+
         get rotation(){
             return vehicle?.root.quaternion;
         },
